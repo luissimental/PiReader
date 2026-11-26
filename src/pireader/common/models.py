@@ -184,6 +184,8 @@ class MultiTouchGesture:
 
         if self.state == enums.MultiTouchState.FLICK:
             object.__setattr__(self, "direction", self.first.direction)
+        else:
+            object.__setattr__(self, "direction", None)
 
 
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True, repr=False)

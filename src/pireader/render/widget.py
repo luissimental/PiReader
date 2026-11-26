@@ -7,19 +7,24 @@ from typing import TYPE_CHECKING
 
 from pireader.common import mixins, models
 from pireader.render import matrix, paint
+lazy from pireader.touch_input import gestures
 
 if TYPE_CHECKING:
     from PIL import Image
 
+type Handler = gestures.Handler
+type HandlerKey = gestures.HandlerKey
+type Callback = gestures.Callback
+type WidgetStyle = models.WidgetStyle
+Gesture = models.SingleTouchGesture | models.MultiTouchGesture
 AffineMatrix = matrix.AffineMatrix
 Size = models.Size
 Vector2D = models.Vector2D
-WidgetStyle = models.WidgetStyle
 
 AUTO = sentinel("AUTO")
 
 
-@dataclass(repr=False, slots=True, weakref_slot=True)
+@dataclass(repr=False, slots=True, weakref_slot=True, eq=False)
 class Widget(mixins.InitReprMixin):
     """The base class for handling components in a UI hierarchy.
 
@@ -135,6 +140,9 @@ class Widget(mixins.InitReprMixin):
     _style: WidgetStyle | None = field(init=False, default=None)
     _layout: paint.AcceptsImage | None = field(init=False, default=None)
 
+    # --- Gesture Dispatch Registery ---
+    _handlers: dict[HandlerKey, Handler] = field(init=False)
+
     def __post_init__(
         self,
         x: int | AUTO,
@@ -149,6 +157,8 @@ class Widget(mixins.InitReprMixin):
         self._init_h = height
         self._parent_ref = None
         self._scale = Vector2D(1.0, 1.0)
+        self._handlers = {}
+        self._register_decorated_methods()
 
     # --- Widget Hierarchy Properties ---
     @property
@@ -330,6 +340,12 @@ class Widget(mixins.InitReprMixin):
     def layout(self, value: paint.AcceptsImage | None) -> None:
         self._layout = value
 
+    # --- Gesture Dispatch Properties ---
+    @property
+    def handlers(self) -> dict[HandlerKey, Handler]:
+        """The copied dictionary of registered gesture handlers."""
+        return self._handlers.copy()
+
     # --- Widget Hierarchy Methods ---
     def _set_parent(self, value: Widget | None, /) -> None:
         """Set this widget's parent."""
@@ -458,7 +474,7 @@ class Widget(mixins.InitReprMixin):
     def _on_arrange(self, final_w: float, final_h: float) -> None:  # noqa: ARG002
         """Arrange by desired positions and sizes."""
         for child in self._children:
-            child.arrange(*child.desired_pos, *child.desired_size)
+            child.arrange()
 
     # --- Paint Pass: Local Rendering ---
     def render_local(self) -> Image.Image | None:
@@ -559,6 +575,114 @@ class Widget(mixins.InitReprMixin):
         self._global_inv_matrix = None
         for child in self._children:
             child.invalidate_global_transform_cache()
+
+    # --- Gesture Dispatch Methods ---
+    def _register_decorated_methods(self) -> None:
+        """Auto-register all methods on this widget marked with @on_gesture."""
+        for attr_name in dir(type(self)):
+            attr = getattr(type(self), attr_name, None)
+            if attr is not None and getattr(attr, "_is__wrapper__", False):
+                handler = gestures.normalize_callback(attr, self)
+                if handler.handler_key not in self._handlers:
+                    self._handlers[handler.handler_key] = handler
+
+    def connect(self, *callbacks: Callback) -> list[Callback]:
+        """Register gesture callbacks to this widget.
+
+        Returns:
+          A list of successfully registered callbacks.
+
+        """
+        registered: list[Callback] = []
+        for callback in callbacks:
+            handler = gestures.normalize_callback(callback, self)
+            if handler.handler_key not in self._handlers:
+                self._handlers[handler.handler_key] = handler
+                registered.append(callback)
+        return registered
+
+    def is_connected(self, callback: Callback) -> bool:
+        """Check if a gesture callback is registered to this widget."""
+        handler_raw_funcs = {h.raw_func for h in self._handlers.values()}
+        raw_func = getattr(callback, "raw_func", callback)
+        return raw_func in handler_raw_funcs
+
+    def disconnect(self, *callbacks: Callback) -> list[Callback]:
+        """Unregister gesture callbacks from this widget.
+
+        Returns:
+          A list of successfully unregistered callbacks.
+
+        """
+        disconnected: list[Callback] = []
+        raw_func_map = {h.raw_func: k for k, h in self._handlers.items()}
+        for callback in callbacks:
+            raw_func = getattr(callback, "raw_func", callback)
+            key = raw_func_map.get(raw_func)
+            if key is not None:
+                del self._handlers[key]
+                disconnected.append(callback)
+        return disconnected
+
+    def clear_handlers(self, *, keep_methods: bool = False) -> None:
+        """Unregister all gesture handlers from this widget.
+
+        Args:
+          keep_methods:
+            If True, retain methods decorated with @on_gesture and remove only
+            dynamically added callbacks.
+
+        """
+        self._handlers.clear()
+        if keep_methods:
+            self._register_decorated_methods()
+
+    def dispatch_gesture(self, gesture: Gesture) -> bool:
+        """Run this widget's handlers until one returns True."""
+        if not self._handlers:
+            return False
+
+        for key, handler in tuple(self._handlers.items()):
+            if key in self._handlers and handler(gesture):
+                return True
+
+        return False
+
+    def propagate_gesture(self, gesture: Gesture) -> Widget | None:
+        """Route a gesture through hit children and bubble up.
+
+        Returns:
+          The specific widget that consumed the gesture, or None.
+
+        """
+        if isinstance(gesture, models.SingleTouchGesture):
+            screen_x, screen_y = gesture.start.vector
+        elif isinstance(gesture, models.MultiTouchGesture):
+            first_touch = gesture.first.start
+            second_touch = gesture.second.start
+            screen_x, screen_y = first_touch.midpoint_to(second_touch)
+        else:
+            msg = (
+                "Expected a single-touch or multi-touch gesture, got "
+                f"{gesture.__class__.__name__}"
+            )
+            raise TypeError(msg)
+
+        # Ignore gestures outside this widget's bounds
+        if not self.hit_test(screen_x, screen_y):
+            return None
+
+        # Check children in reverse draw order (front to back)
+        for child in reversed(self._children):
+            consumed_by = child.propagate_gesture(gesture)
+            if consumed_by is not None:
+                return consumed_by
+
+        # No child consumed it, so dispatch to this widget's own handlers
+        if self.dispatch_gesture(gesture):
+            return self
+
+        return None
 
     # --- Miscellaneous ---
     def local_to_screen(self, local_x: float, local_y: float) -> Vector2D:

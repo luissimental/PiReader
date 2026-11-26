@@ -9,7 +9,7 @@ from pireader.render import widget
 AUTO = widget.AUTO
 
 
-@dataclasses.dataclass(repr=False, slots=True, weakref_slot=True)
+@dataclasses.dataclass(repr=False, slots=True, weakref_slot=True, eq=False)
 class VBox(widget.Widget):
     """A widget that arranges content vertically.
 

@@ -2,11 +2,15 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from pireader.common import models
+from pireader.common import enums, models
 from pireader.render import widget
+from pireader.touch_input import gestures
+from tests import utils
 
 if TYPE_CHECKING:
     import pytest_mock
+
+type Gesture = models.SingleTouchGesture | models.MultiTouchGesture
 
 AUTO = widget.AUTO
 
@@ -301,6 +305,15 @@ class TestWidgetProperties:
         root.layout = mock_layout
 
         assert root._layout is mock_layout
+
+    def test_handlers_property_returns_copy(self) -> None:
+        """Handlers property returns a copied dict."""
+        handlers = {1: object(), 2: object(), 3: object()}
+        root = widget.Widget()
+        root._handlers = handlers  # pyright: ignore[reportAttributeAccessIssue]
+
+        assert root.handlers is not handlers
+        assert root.handlers == handlers
 
 
 class TestWidgetHierarchy:
@@ -924,6 +937,295 @@ class TestWidgetHitTest:
 
         assert root.hit_test(40, 20) is True  # local (10, 20)
         assert root.hit_test(40, 31) is False  # local (-1, 20) is outside
+
+
+class TestWidgetGestureDispatch:
+    """Widget gesture dispatch."""
+
+    @staticmethod
+    def _widget_with_bounds(
+        x: float, y: float, width: float, height: float
+    ) -> widget.Widget:
+        target = widget.Widget()
+        target._layout_pos = models.Vector2D(x, y)
+        target._layout_size = models.Size(width, height)
+        return target
+
+    def test_is_connected_matches_bound_and_unbound(self) -> None:
+        """Bound and unbound methods are connected."""
+
+        class DecoratedWidget(widget.Widget):
+            @gestures.on_gesture()
+            def method(self) -> None: ...
+
+            @gestures.on_gesture()
+            @classmethod
+            def cls_method(cls) -> None: ...
+
+            @gestures.on_gesture(static=True)
+            @staticmethod
+            def static_method() -> None: ...
+
+        @gestures.on_gesture()
+        def standalone() -> None: ...
+
+        @gestures.on_gesture()
+        @classmethod
+        def cls_standalone(cls: type[DecoratedWidget]) -> None: ...
+
+        @gestures.on_gesture(static=True)
+        @staticmethod
+        def static_standalone() -> None: ...
+
+        target = DecoratedWidget()
+        target.connect(standalone)
+        target.connect(cls_standalone)
+        target.connect(static_standalone)
+
+        assert target.is_connected(target.method)
+        assert target.is_connected(target.cls_method)
+        assert target.is_connected(target.static_method)
+        assert target.is_connected(DecoratedWidget.method)
+        assert target.is_connected(DecoratedWidget.cls_method)
+        assert target.is_connected(DecoratedWidget.static_method)
+        assert target.is_connected(standalone)
+        assert target.is_connected(cls_standalone)
+        assert target.is_connected(static_standalone)
+
+    def test_dispatch_returns_false_without_handlers(self) -> None:
+        """Dispatch returns false when no handlers are registered."""
+        target = widget.Widget()
+
+        result = target.dispatch_gesture(utils.new_st_gesture())
+
+        assert result is False
+
+    def test_dispatch_calls_handlers_until_one_consumes_gesture(self) -> None:
+        """Dispatch stops at the first handler that consumes the gesture."""
+        target = widget.Widget()
+        gesture = utils.new_st_gesture()
+        calls: list[str] = []
+
+        @gestures.on_gesture()
+        def fall_through() -> None:
+            calls.append("fallthrough")
+
+        @gestures.on_gesture()
+        def consume() -> bool:
+            calls.append("consume")
+            return True
+
+        @gestures.on_gesture()
+        def unreached() -> bool:
+            calls.append("unreached")
+            return True
+
+        target.connect(fall_through, consume, unreached)
+
+        assert target.dispatch_gesture(gesture) is True
+        assert calls == ["fallthrough", "consume"]
+
+    def test_dispatch_skips_handlers_removed_during_dispatch(self) -> None:
+        """A handler removed by an earlier callback is not invoked."""
+        target = widget.Widget()
+        calls: list[str] = []
+
+        @gestures.on_gesture()
+        def removing_handler() -> bool:
+            calls.append("removing")
+            target.disconnect(removed_handler)
+            return False
+
+        @gestures.on_gesture()
+        def removed_handler() -> bool:
+            calls.append("removed")
+            return True
+
+        target.connect(removing_handler, removed_handler)
+
+        assert target.dispatch_gesture(utils.new_st_gesture()) is False
+        assert calls == ["removing"]
+
+    def test_add_and_remove_widget_aware_handler(self) -> None:
+        """Two-argument handlers receive their widget and can be removed."""
+        target = widget.Widget()
+        gesture = utils.new_st_gesture()
+        calls: list[tuple[widget.Widget, Gesture]] = []
+
+        @gestures.on_gesture(enums.SingleTouchState.DOWN)
+        def callback(receiver: widget.Widget, received: Gesture) -> bool:
+            calls.append((receiver, received))
+            return True
+
+        assert target.connect(callback) == [callback]
+        assert target.dispatch_gesture(gesture) is True
+        assert calls == [(target, gesture)]
+
+        assert target.disconnect(callback) == [callback]
+        assert target.dispatch_gesture(gesture) is False
+        assert calls == [(target, gesture)]
+
+    def test_connect_skips_already_present_callback(self) -> None:
+        """Skip registering already present callback."""
+
+        class DecoratedWidget(widget.Widget):
+            @gestures.on_gesture()
+            def callback(self) -> None: ...
+
+        @gestures.on_gesture()
+        def callback() -> None: ...
+
+        target = DecoratedWidget()
+        target.connect(callback)
+
+        assert target.connect(target.callback, callback) == []
+
+    def test_disconnect_skips_already_disconnected_callback(self) -> None:
+        """Skip unregistering already disconnected callback."""
+
+        class DecoratedWidget(widget.Widget):
+            @gestures.on_gesture()
+            def callback(self) -> None: ...
+
+        @gestures.on_gesture()
+        def callback() -> None: ...
+
+        target = DecoratedWidget()
+        target.disconnect(target.callback)
+
+        assert target.disconnect(target.callback, callback) == []
+
+    def test_clear_handlers_can_keep_decorated_methods(self) -> None:
+        """Clearing can retain methods registered with @on_gesture."""
+        calls: list[models.SingleTouchGesture | str] = []
+
+        class DecoratedWidget(widget.Widget):
+            @gestures.on_gesture(enums.SingleTouchState.DOWN)
+            def on_down(self, gesture: models.SingleTouchGesture) -> bool:
+                calls.append(gesture)
+                return True
+
+        @gestures.on_gesture()
+        def fall_through() -> None: ...
+
+        target = DecoratedWidget()
+        gesture = utils.new_st_gesture(state=enums.SingleTouchState.DOWN)
+        target.connect(fall_through)
+
+        target.clear_handlers()
+        assert target.dispatch_gesture(gesture) is False
+
+        target.clear_handlers(keep_methods=True)
+        assert target.dispatch_gesture(gesture) is True
+        assert calls == [gesture]
+
+        calls = []
+        target._register_decorated_methods()
+        assert target.dispatch_gesture(gesture) is True
+        assert calls == [gesture]
+
+    def test_propagate_dispatches_to_topmost_consuming_child(self) -> None:
+        """Children are checked front-to-back before the parent."""
+        root = self._widget_with_bounds(0, 0, 100, 100)
+        back = self._widget_with_bounds(10, 10, 50, 50)
+        front = self._widget_with_bounds(10, 10, 50, 50)
+        calls: list[str] = []
+
+        @gestures.on_gesture()
+        def root_callback() -> bool:
+            calls.append("root")
+            return True
+
+        @gestures.on_gesture()
+        def back_callback() -> bool:
+            calls.append("back")
+            return True
+
+        @gestures.on_gesture()
+        def front_callback() -> bool:
+            calls.append("front")
+            return True
+
+        back.connect(back_callback)
+        front.connect(front_callback)
+        root.connect(root_callback)
+        root.add_child(back)
+        root.add_child(front)
+
+        consumed_by = root.propagate_gesture(
+            utils.new_st_gesture(start=(20, 20, 0))
+        )
+
+        assert consumed_by is front
+        assert calls == ["front"]
+
+    def test_propagate_bubbles_when_child_does_not_consume(self) -> None:
+        """A gesture not consumed by a child is offered to its parent."""
+        root = self._widget_with_bounds(0, 0, 100, 100)
+        child = self._widget_with_bounds(10, 10, 50, 50)
+        calls: list[str] = []
+
+        @gestures.on_gesture()
+        def root_callback() -> bool:
+            calls.append("root")
+            return True
+
+        @gestures.on_gesture()
+        def child_callback() -> None:
+            calls.append("child")
+
+        child.connect(child_callback)
+        root.connect(root_callback)
+        root.add_child(child)
+
+        consumed_by = root.propagate_gesture(
+            utils.new_st_gesture(start=(20, 20, 0))
+        )
+
+        assert consumed_by is root
+        assert calls == ["child", "root"]
+
+    def test_propagate_ignores_gestures_outside_widget(self) -> None:
+        """A gesture outside the root's bounds is not dispatched."""
+        root = self._widget_with_bounds(0, 0, 100, 100)
+        calls: list[Gesture] = []
+
+        @gestures.on_gesture()
+        def root_callback(gesture: Gesture) -> bool:
+            calls.append(gesture)
+            return True
+
+        root.connect(root_callback)
+        gesture = utils.new_st_gesture(start=(100, 100, 0))
+
+        assert root.propagate_gesture(gesture) is None
+        assert calls == []
+
+    def test_propagate_uses_multitouch_start_midpoint(self) -> None:
+        """Multi-touch hit testing uses the midpoint of the start touches."""
+        root = self._widget_with_bounds(0, 0, 100, 100)
+        child = self._widget_with_bounds(25, 25, 10, 10)
+        multi_touch = models.MultiTouchGesture(
+            state=enums.MultiTouchState.PAN,
+            first=utils.new_st_gesture(start=(20, 20, 0)),
+            second=utils.new_st_gesture(start=(40, 40, 0)),
+        )
+
+        @gestures.on_gesture()
+        def child_callback(gesture: Gesture) -> bool:
+            return gesture is multi_touch
+
+        child.connect(child_callback)
+        root.add_child(child)
+
+        assert root.propagate_gesture(multi_touch) is child
+
+    def test_propagate_rejects_unsupported_gesture_type(self) -> None:
+        """Unsupported values produce a clear type error."""
+        root = self._widget_with_bounds(0, 0, 100, 100)
+
+        with pytest.raises(TypeError, match="Expected a single-touch"):
+            root.propagate_gesture(object())  # pyright: ignore[reportArgumentType]
 
 
 def test_local_screen_conversion_round_trips() -> None:
