@@ -178,9 +178,9 @@ class MultiTouchFSM(statemachine.StateChart):
         if self._conf.rotate.threshold_is_met(abs(angular_diff)):
             gesture_state |= enums.MultiTouchState.ROTATE
 
-        if gesture_state != enums.MultiTouchState.NO_OP:
+        if gesture_state:
             self._current_gesture = models.MultiTouchGesture(
-                state=gesture_state ^ enums.MultiTouchState.NO_OP,  # remove
+                state=gesture_state,
                 first=first,
                 second=second,
                 offset=offset_vector,

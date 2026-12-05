@@ -114,7 +114,7 @@ class TouchEvent:
         return later_touch.timestamp - self.timestamp
 
 
-@dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
+@dataclasses.dataclass(frozen=True, kw_only=True, slots=True, eq=False)
 class SingleTouchGesture:
     """The data of a single-touch gesture.
 
@@ -140,7 +140,7 @@ class SingleTouchGesture:
     tap_count: int = 0
 
 
-@dataclasses.dataclass(frozen=True, kw_only=True, slots=True)
+@dataclasses.dataclass(frozen=True, kw_only=True, slots=True, eq=False)
 class MultiTouchGesture:
     """The data of a multi-touch gesture.
 

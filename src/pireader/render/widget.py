@@ -5,7 +5,7 @@ import weakref
 from dataclasses import KW_ONLY, InitVar, dataclass, field  # noqa: important[import-modules-not-symbols]
 from typing import TYPE_CHECKING
 
-from pireader.common import mixins, models
+from pireader.common import enums, mixins, models
 from pireader.render import matrix, paint
 lazy from pireader.touch_input import gestures
 
@@ -577,8 +577,19 @@ class Widget(mixins.InitReprMixin):
             child.invalidate_global_transform_cache()
 
     # --- Gesture Dispatch Methods ---
+    def _connect_no_op_callback(self) -> None:
+        """Register a callback that consumes NO OP gestures for hit-testing."""
+        states = (enums.SingleTouchState.NO_OP, enums.MultiTouchState.NO_OP)
+
+        @gestures.on_gesture(*states)
+        def no_op_callback() -> bool:
+            return True
+
+        self.connect(no_op_callback)
+
     def _register_decorated_methods(self) -> None:
         """Auto-register all methods on this widget marked with @on_gesture."""
+        self._connect_no_op_callback()
         for attr_name in dir(type(self)):
             attr = getattr(type(self), attr_name, None)
             if attr is not None and getattr(attr, "_is__wrapper__", False):
@@ -636,6 +647,8 @@ class Widget(mixins.InitReprMixin):
         self._handlers.clear()
         if keep_methods:
             self._register_decorated_methods()
+        else:
+            self._connect_no_op_callback()
 
     def dispatch_gesture(self, gesture: Gesture) -> bool:
         """Run this widget's handlers until one returns True."""

@@ -7,28 +7,43 @@ import enum
 class SingleTouchState(enum.Enum):
     """Identifiers for the states of single-touch gestures."""
 
-    # Form of (value, is_lifecycle_end)
-    FAST_TAP = (enum.auto(), True)  # For tap actions with no tap counts
-    SLOW_TAP = (enum.auto(), True)  # For double tap, triple tap, etc.
-    SWIPE = (enum.auto(), True)
-    HOLD = (enum.auto(), False)
-    DRAG = (enum.auto(), False)
-    DOWN = (enum.auto(), False)
-    RELEASE = (enum.auto(), True)
+    NO_OP = 0  # Internal use only
+    CANCEL = enum.auto()  # For interrupted gestures
+    FAST_TAP = enum.auto()  # For tap actions with no tap counts
+    SLOW_TAP = enum.auto()  # For double tap, triple tap, etc.
+    SWIPE = enum.auto()
+    HOLD = enum.auto()
+    DRAG = enum.auto()
+    DOWN = enum.auto()
+    RELEASE = enum.auto()
 
-    def __init__(self, value: object, is_lifecycle_end: bool) -> None:  # noqa: FBT001
-        self._value_ = value
-        self.is_lifecycle_end = is_lifecycle_end
+    @property
+    def is_lifecycle_end(self) -> bool:
+        """Return whether this state includes a lifecycle-ending flag."""
+        terminal_flags = {
+            SingleTouchState.CANCEL,
+            SingleTouchState.FAST_TAP,
+            SingleTouchState.SLOW_TAP,
+            SingleTouchState.SWIPE,
+            SingleTouchState.RELEASE,
+        }
+        return self in terminal_flags
+
+    @property
+    def bypass_router(self) -> bool:
+        """Return whether this state bypasses the router."""
+        return self is SingleTouchState.SLOW_TAP
 
 
 class MultiTouchState(enum.Flag):
     """Bitmask flags tracking combined multi-touch states."""
 
-    NO_OP = enum.auto()  # Internal use only
+    NO_OP = 0  # Internal use only
 
     # Structural tracking flags
     POINTER_DOWN = enum.auto()  # A secondary finger has made contact
     POINTER_UP = enum.auto()  # A secondary finger has left contact
+    CANCEL = enum.auto()  # For interrupted gestures
 
     # Static multi-touch states
     POINTER_HOLD = enum.auto()  # Both fingers are in the HOLD state
@@ -43,6 +58,24 @@ class MultiTouchState(enum.Flag):
     SLOW_TAP = enum.auto()  # For double tap, triple tap, etc.
     ANCHOR_TAP = enum.auto()  # One finger is HOLD/DRAG other is FAST TAP
     FLICK = enum.auto()  # Both fingers swiped in one direction
+
+    @property
+    def is_lifecycle_end(self) -> bool:
+        """Return whether this state includes a lifecycle-ending flag."""
+        terminal_flags = (
+            MultiTouchState.POINTER_UP
+            | MultiTouchState.CANCEL
+            | MultiTouchState.FAST_TAP
+            | MultiTouchState.SLOW_TAP
+            | MultiTouchState.ANCHOR_TAP
+            | MultiTouchState.FLICK
+        )
+        return bool(self & terminal_flags)
+
+    @property
+    def bypass_router(self) -> bool:
+        """Return whether this state bypasses the router."""
+        return MultiTouchState.SLOW_TAP in self
 
 
 class Direction(enum.Flag):

@@ -951,6 +951,17 @@ class TestWidgetGestureDispatch:
         target._layout_size = models.Size(width, height)
         return target
 
+    def test_no_op_callback_is_registered(self) -> None:
+        """NO OP gesture handling is registered."""
+        target = widget.Widget()
+
+        handlers = list(target._handlers.values())
+        assert len(handlers) == 1
+        assert handlers[0].states == (
+            enums.SingleTouchState.NO_OP,
+            enums.MultiTouchState.NO_OP,
+        )
+
     def test_is_connected_matches_bound_and_unbound(self) -> None:
         """Bound and unbound methods are connected."""
 
@@ -993,8 +1004,9 @@ class TestWidgetGestureDispatch:
         assert target.is_connected(static_standalone)
 
     def test_dispatch_returns_false_without_handlers(self) -> None:
-        """Dispatch returns false when no handlers are registered."""
+        """Dispatch returns False when no handlers are registered."""
         target = widget.Widget()
+        target._handlers.clear()
 
         result = target.dispatch_gesture(utils.new_st_gesture())
 
@@ -1123,6 +1135,16 @@ class TestWidgetGestureDispatch:
         target._register_decorated_methods()
         assert target.dispatch_gesture(gesture) is True
         assert calls == [gesture]
+
+    def test_clear_handlers_preserves_no_op_callback(self) -> None:
+        """Clearing can retain no-op callback."""
+        target = widget.Widget()
+        target.clear_handlers()
+
+        no_op_st = utils.new_st_gesture(state=enums.SingleTouchState.NO_OP)
+        no_op_mt = utils.new_mt_gesture(state=enums.MultiTouchState.NO_OP)
+        assert target.dispatch_gesture(no_op_st) is True
+        assert target.dispatch_gesture(no_op_mt) is True
 
     def test_propagate_dispatches_to_topmost_consuming_child(self) -> None:
         """Children are checked front-to-back before the parent."""
