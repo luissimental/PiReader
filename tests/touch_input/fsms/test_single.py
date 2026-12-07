@@ -17,7 +17,8 @@ class TestSingleTouchFSMShouldHold:
     def test_should_hold_returns_true_on_thresholds(self) -> None:
         """Distance and duration thresholds are met."""
         machine = single.SingleTouchFSM(config=self.test_config)
-        machine._start_point = utils.new_touch(0, 100, 100)
+        touch = utils.new_touch(0, 100, 100)
+        machine._touch = single._ActiveTouch(start=touch, last=touch)
 
         result = machine._should_hold(utils.new_touch(0, 199, 150))
 
@@ -36,7 +37,8 @@ class TestSingleTouchFSMShouldHold:
     ) -> None:
         """Distance or duration thresholds are not met."""
         machine = single.SingleTouchFSM(config=self.test_config)
-        machine._start_point = utils.new_touch(0, 100, 100)
+        touch = utils.new_touch(0, 100, 100)
+        machine._touch = single._ActiveTouch(start=touch, last=touch)
 
         result = machine._should_hold(point)
 
@@ -46,9 +48,8 @@ class TestSingleTouchFSMShouldHold:
         """Start point is None."""
         machine = single.SingleTouchFSM()
 
-        result = machine._should_hold(utils.new_touch(-1, -1, -1))
-
-        assert result is False
+        with pytest.raises(RuntimeError, match="Accessed active touch"):
+            machine._should_hold(utils.new_touch(-1, -1, -1))
 
 
 class TestSingleTouchFSMShouldDrag:
@@ -59,7 +60,8 @@ class TestSingleTouchFSMShouldDrag:
     def test_should_drag_returns_true_on_threshold(self) -> None:
         """Distance threshold is met."""
         machine = single.SingleTouchFSM(config=self.test_config)
-        machine._start_point = utils.new_touch(0, 100, 0)
+        touch = utils.new_touch(0, 100, 100)
+        machine._touch = single._ActiveTouch(start=touch, last=touch)
 
         result = machine._should_drag(utils.new_touch(0, 200, 0))
 
@@ -69,8 +71,10 @@ class TestSingleTouchFSMShouldDrag:
         """Dragging state is active and points are different."""
         machine = single.SingleTouchFSM(config=self.test_config)
         machine.current_state_value = machine.dragging.value
-        machine._start_point = utils.new_touch(-1, -1, -1)
-        machine._last_point = utils.new_touch(0, 100, 100)
+        machine._touch = single._ActiveTouch(
+            start=utils.new_touch(-1, -1, -1),
+            last=utils.new_touch(0, 100, 100),
+        )
 
         result = machine._should_drag(utils.new_touch(0, 101, 100))
 
@@ -79,7 +83,8 @@ class TestSingleTouchFSMShouldDrag:
     def test_should_drag_returns_false_on_threshold(self) -> None:
         """Distance threshold is not met."""
         machine = single.SingleTouchFSM(config=self.test_config)
-        machine._start_point = utils.new_touch(0, 100, 0)
+        touch = utils.new_touch(0, 100, 100)
+        machine._touch = single._ActiveTouch(start=touch, last=touch)
 
         result = machine._should_drag(utils.new_touch(0, 199, 0))
 
@@ -89,8 +94,10 @@ class TestSingleTouchFSMShouldDrag:
         """Dragging state is active and points are the same."""
         machine = single.SingleTouchFSM(config=self.test_config)
         machine.current_state_value = machine.dragging.value
-        machine._start_point = utils.new_touch(-1, -1, -1)
-        machine._last_point = utils.new_touch(0, 100, 100)
+        machine._touch = single._ActiveTouch(
+            start=utils.new_touch(-1, -1, -1),
+            last=utils.new_touch(0, 100, 100),
+        )
 
         result = machine._should_drag(utils.new_touch(0, 100, 100))
 
@@ -100,15 +107,15 @@ class TestSingleTouchFSMShouldDrag:
         """Start point is None."""
         machine = single.SingleTouchFSM()
 
-        result = machine._should_drag(utils.new_touch(-1, -1, -1))
-
-        assert result is False
+        with pytest.raises(RuntimeError, match="Accessed active touch"):
+            machine._should_drag(utils.new_touch(-1, -1, -1))
 
     def test_should_drag_returns_false_on_no_last_point(self) -> None:
         """Dragging state is active and last point is None."""
         machine = single.SingleTouchFSM()
         machine.current_state_value = machine.dragging.value
-        machine._start_point = utils.new_touch(-1, -1, -1)
+        touch = utils.new_touch(-1, -1, -1)
+        machine._touch = single._ActiveTouch(start=touch, last=touch)
 
         result = machine._should_drag(utils.new_touch(-1, -1, -1))
 
@@ -140,22 +147,22 @@ class TestSingleTouchFSMOnHold:
         """Generates a HOLD gesture."""
         machine = single.SingleTouchFSM()
         machine.current_state_value = machine.down.value
-        machine._start_point = utils.new_touch(-1, -1, -1)
         point = utils.new_touch(-1, -1, -1)
+        machine._touch = single._ActiveTouch(start=point, last=point)
 
         machine.on_hold(point)
 
         curr_gest = machine._current_gesture
         assert isinstance(curr_gest, models.SingleTouchGesture)
         assert curr_gest.state is enums.SingleTouchState.HOLD
-        assert curr_gest.start is machine._start_point
+        assert curr_gest.start is machine._touch.start
         assert curr_gest.end is point
 
     def test_on_hold_fails_on_no_start_point(self) -> None:
         """Fails due to no start point."""
         machine = single.SingleTouchFSM()
 
-        with pytest.raises(RuntimeError):
+        with pytest.raises(RuntimeError, match="Accessed active touch"):
             machine.on_hold(utils.new_touch(-1, -1, -1))
 
         assert machine._current_gesture is None
@@ -168,22 +175,22 @@ class TestSingleTouchFSMOnDrag:
         """Generates a DRAG gesture."""
         machine = single.SingleTouchFSM()
         machine.current_state_value = machine.dragging.value
-        machine._start_point = utils.new_touch(-1, -1, -1)
         point = utils.new_touch(-1, -1, -1)
+        machine._touch = single._ActiveTouch(start=point, last=point)
 
         machine.on_drag(point)
 
         curr_gest = machine._current_gesture
         assert isinstance(curr_gest, models.SingleTouchGesture)
         assert curr_gest.state is enums.SingleTouchState.DRAG
-        assert curr_gest.start is machine._start_point
+        assert curr_gest.start is machine._touch.start
         assert curr_gest.end is point
 
     def test_on_drag_fails_on_no_start_point(self) -> None:
         """Fails due to no start point."""
         machine = single.SingleTouchFSM()
 
-        with pytest.raises(RuntimeError):
+        with pytest.raises(RuntimeError, match="Accessed active touch"):
             machine.on_drag(utils.new_touch(-1, -1, -1))
 
         assert machine._current_gesture is None
@@ -200,16 +207,18 @@ class TestSingleTouchFSMOnRelease:
         )
         machine = single.SingleTouchFSM(config=test_config)
         machine.current_state_value = machine.down.value
-        machine._start_point = utils.new_touch(0, 100, 100)
-        machine._last_point = utils.new_touch(0, 199, 149)
+        machine._touch = single._ActiveTouch(
+            start=utils.new_touch(0, 100, 100),
+            last=utils.new_touch(0, 199, 149),
+        )
 
         machine.on_release()
 
         curr_gest = machine._current_gesture
         assert isinstance(curr_gest, models.SingleTouchGesture)
         assert curr_gest.state is enums.SingleTouchState.FAST_TAP
-        assert curr_gest.start is machine._start_point
-        assert curr_gest.end is machine._last_point
+        assert curr_gest.start is machine._touch.start
+        assert curr_gest.end is machine._touch.last
 
     def test_on_release_creates_swipe_gesture(self) -> None:
         """Generates a SWIPE gesture (no direction check)."""
@@ -219,16 +228,18 @@ class TestSingleTouchFSMOnRelease:
         )
         machine = single.SingleTouchFSM(config=test_config)
         machine.current_state_value = machine.down.value
-        machine._start_point = utils.new_touch(0, 100, 100)
-        machine._last_point = utils.new_touch(0, 200, 149)
+        machine._touch = single._ActiveTouch(
+            start=utils.new_touch(0, 100, 100),
+            last=utils.new_touch(0, 200, 149),
+        )
 
         machine.on_release()
 
         curr_gest = machine._current_gesture
         assert isinstance(curr_gest, models.SingleTouchGesture)
         assert curr_gest.state is enums.SingleTouchState.SWIPE
-        assert curr_gest.start is machine._start_point
-        assert curr_gest.end is machine._last_point
+        assert curr_gest.start is machine._touch.start
+        assert curr_gest.end is machine._touch.last
 
     @pytest.mark.parametrize(
         ("x", "y", "direction"),
@@ -249,8 +260,9 @@ class TestSingleTouchFSMOnRelease:
         )
         machine = single.SingleTouchFSM(config=test_config)
         machine.current_state_value = machine.down.value
-        machine._start_point = utils.new_touch(0, 100, 100)
-        machine._last_point = utils.new_touch(x, y, 149)
+        machine._touch = single._ActiveTouch(
+            start=utils.new_touch(0, 100, 100), last=utils.new_touch(x, y, 149)
+        )
 
         machine.on_release()
 
@@ -267,33 +279,24 @@ class TestSingleTouchFSMOnRelease:
         )
         machine = single.SingleTouchFSM(config=test_config)
         machine.current_state_value = machine.down.value
-        machine._start_point = utils.new_touch(0, 100, 100)
-        machine._last_point = utils.new_touch(0, 100, 100)
+        machine._touch = single._ActiveTouch(
+            start=utils.new_touch(0, 100, 100),
+            last=utils.new_touch(0, 100, 100),
+        )
 
         machine.on_release()
 
         curr_gest = machine._current_gesture
         assert isinstance(curr_gest, models.SingleTouchGesture)
         assert curr_gest.state is enums.SingleTouchState.RELEASE
-        assert curr_gest.start is machine._start_point
-        assert curr_gest.end is machine._last_point
+        assert curr_gest.start is machine._touch.start
+        assert curr_gest.end is machine._touch.last
 
     def test_on_release_fails_on_no_start_point(self) -> None:
         """Fails due to no start point."""
         machine = single.SingleTouchFSM()
-        machine._last_point = utils.new_touch(-1, -1, -1)
 
-        with pytest.raises(RuntimeError):
-            machine.on_release()
-
-        assert machine._current_gesture is None
-
-    def test_on_release_fails_on_no_last_point(self) -> None:
-        """Fails due to no last point."""
-        machine = single.SingleTouchFSM()
-        machine._start_point = utils.new_touch(-1, -1, -1)
-
-        with pytest.raises(RuntimeError):
+        with pytest.raises(RuntimeError, match="Accessed active touch"):
             machine.on_release()
 
         assert machine._current_gesture is None
@@ -339,8 +342,7 @@ class TestSingleTouchFSMGenerateGesture:
         result = machine.generate_gesture(None)
 
         assert machine.idle.is_active
-        assert machine._start_point is None
-        assert machine._last_point is None
+        assert machine._touch is None
         assert result is None
 
     def test_generate_down(self) -> None:
@@ -351,8 +353,8 @@ class TestSingleTouchFSMGenerateGesture:
         result = machine.generate_gesture(down_point)
 
         assert machine.down.is_active
-        assert machine._start_point is down_point
-        assert machine._last_point is down_point
+        assert machine._active_touch.start is down_point
+        assert machine._active_touch.last is down_point
         assert isinstance(result, models.SingleTouchGesture)
         assert result.state is enums.SingleTouchState.DOWN
 
@@ -366,8 +368,8 @@ class TestSingleTouchFSMGenerateGesture:
         result = machine.generate_gesture(contact_point)
 
         assert machine.down.is_active
-        assert machine._start_point is down_point
-        assert machine._last_point is contact_point
+        assert machine._active_touch.start is down_point
+        assert machine._active_touch.last is contact_point
         assert result is None
 
     def test_generate_down_to_contact_to_release(self) -> None:
@@ -381,8 +383,8 @@ class TestSingleTouchFSMGenerateGesture:
         result = machine.generate_gesture(None)
 
         assert machine.idle.is_active
-        assert machine._start_point is down_point
-        assert machine._last_point is contact_point
+        assert machine._active_touch.start is down_point
+        assert machine._active_touch.last is contact_point
         assert isinstance(result, models.SingleTouchGesture)
         assert result.state is enums.SingleTouchState.RELEASE
 
@@ -399,8 +401,8 @@ class TestSingleTouchFSMGenerateGesture:
         result = machine.generate_gesture(down_point2)
 
         assert machine.down.is_active
-        assert machine._start_point is down_point2
-        assert machine._last_point is down_point2
+        assert machine._active_touch.start is down_point2
+        assert machine._active_touch.last is down_point2
         assert isinstance(result, models.SingleTouchGesture)
         assert result.state is enums.SingleTouchState.DOWN
 
@@ -414,8 +416,8 @@ class TestSingleTouchFSMGenerateGesture:
         result = machine.generate_gesture(hold_point)
 
         assert machine.holding.is_active
-        assert machine._start_point is down_point
-        assert machine._last_point is hold_point
+        assert machine._active_touch.start is down_point
+        assert machine._active_touch.last is hold_point
         assert isinstance(result, models.SingleTouchGesture)
         assert result.state is enums.SingleTouchState.HOLD
 
@@ -430,8 +432,8 @@ class TestSingleTouchFSMGenerateGesture:
         result = machine.generate_gesture(None)
 
         assert machine.idle.is_active
-        assert machine._start_point is down_point
-        assert machine._last_point is hold_point
+        assert machine._active_touch.start is down_point
+        assert machine._active_touch.last is hold_point
         assert isinstance(result, models.SingleTouchGesture)
         assert result.state is enums.SingleTouchState.RELEASE
 
@@ -447,8 +449,8 @@ class TestSingleTouchFSMGenerateGesture:
         result = machine.generate_gesture(drag_point)
 
         assert machine.dragging.is_active
-        assert machine._start_point is down_point
-        assert machine._last_point is drag_point
+        assert machine._active_touch.start is down_point
+        assert machine._active_touch.last is drag_point
         assert isinstance(result, models.SingleTouchGesture)
         assert result.state is enums.SingleTouchState.DRAG
 
@@ -464,8 +466,8 @@ class TestSingleTouchFSMGenerateGesture:
         result = machine.generate_gesture(contact_point)
 
         assert machine.holding.is_active
-        assert machine._start_point is down_point
-        assert machine._last_point is contact_point
+        assert machine._active_touch.start is down_point
+        assert machine._active_touch.last is contact_point
         assert result is None
 
     def test_generate_down_to_hold_to_contact_to_release(self) -> None:
@@ -481,8 +483,8 @@ class TestSingleTouchFSMGenerateGesture:
         result = machine.generate_gesture(None)
 
         assert machine.idle.is_active
-        assert machine._start_point is down_point
-        assert machine._last_point is contact_point
+        assert machine._active_touch.start is down_point
+        assert machine._active_touch.last is contact_point
         assert isinstance(result, models.SingleTouchGesture)
         assert result.state is enums.SingleTouchState.RELEASE
 
@@ -496,8 +498,8 @@ class TestSingleTouchFSMGenerateGesture:
         result = machine.generate_gesture(drag_point)
 
         assert machine.dragging.is_active
-        assert machine._start_point is down_point
-        assert machine._last_point is drag_point
+        assert machine._active_touch.start is down_point
+        assert machine._active_touch.last is drag_point
         assert isinstance(result, models.SingleTouchGesture)
         assert result.state is enums.SingleTouchState.DRAG
 
@@ -512,8 +514,8 @@ class TestSingleTouchFSMGenerateGesture:
         result = machine.generate_gesture(None)
 
         assert machine.idle.is_active
-        assert machine._start_point is down_point
-        assert machine._last_point is drag_point
+        assert machine._active_touch.start is down_point
+        assert machine._active_touch.last is drag_point
         assert isinstance(result, models.SingleTouchGesture)
         assert result.state is enums.SingleTouchState.RELEASE
 
@@ -529,8 +531,8 @@ class TestSingleTouchFSMGenerateGesture:
         result = machine.generate_gesture(drag_point2)
 
         assert machine.dragging.is_active
-        assert machine._start_point is down_point
-        assert machine._last_point is drag_point2
+        assert machine._active_touch.start is down_point
+        assert machine._active_touch.last is drag_point2
         assert isinstance(result, models.SingleTouchGesture)
         assert result.state is enums.SingleTouchState.DRAG
 
@@ -546,8 +548,8 @@ class TestSingleTouchFSMGenerateGesture:
         result = machine.generate_gesture(contact_point)
 
         assert machine.dragging.is_active
-        assert machine._start_point is down_point
-        assert machine._last_point is contact_point
+        assert machine._active_touch.start is down_point
+        assert machine._active_touch.last is contact_point
         assert result is None
 
     def test_generate_down_to_drag_to_contact_to_release(self) -> None:
@@ -563,8 +565,8 @@ class TestSingleTouchFSMGenerateGesture:
         result = machine.generate_gesture(None)
 
         assert machine.idle.is_active
-        assert machine._start_point is down_point
-        assert machine._last_point is contact_point
+        assert machine._active_touch.start is down_point
+        assert machine._active_touch.last is contact_point
         assert isinstance(result, models.SingleTouchGesture)
         assert result.state is enums.SingleTouchState.RELEASE
 
@@ -579,8 +581,8 @@ class TestSingleTouchFSMGenerateGesture:
         result = machine.generate_gesture(None)
 
         assert machine.idle.is_active
-        assert machine._start_point is down_point
-        assert machine._last_point is contact_point
+        assert machine._active_touch.start is down_point
+        assert machine._active_touch.last is contact_point
         assert isinstance(result, models.SingleTouchGesture)
         assert result.state is enums.SingleTouchState.FAST_TAP
 
@@ -595,7 +597,7 @@ class TestSingleTouchFSMGenerateGesture:
         result = machine.generate_gesture(None)
 
         assert machine.idle.is_active
-        assert machine._start_point is down_point
-        assert machine._last_point is contact_point
+        assert machine._active_touch.start is down_point
+        assert machine._active_touch.last is contact_point
         assert isinstance(result, models.SingleTouchGesture)
         assert result.state is enums.SingleTouchState.SWIPE

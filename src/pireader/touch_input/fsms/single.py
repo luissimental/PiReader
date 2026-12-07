@@ -1,9 +1,17 @@
 """State machine for generating single-touch gestures."""
 
+import dataclasses
+
 import statemachine
 
 from pireader import config
 from pireader.common import enums, models
+
+
+@dataclasses.dataclass(kw_only=True, slots=True)
+class _ActiveTouch:
+    start: models.TouchEvent
+    last: models.TouchEvent
 
 
 class SingleTouchFSM(statemachine.StateChart):
@@ -35,9 +43,15 @@ class SingleTouchFSM(statemachine.StateChart):
     ) -> None:
         super().__init__()
         self._conf = config
-        self._start_point: models.TouchEvent | None = None
-        self._last_point: models.TouchEvent | None = None
+        self._touch: _ActiveTouch | None = None
         self._current_gesture: models.SingleTouchGesture | None = None
+
+    @property
+    def _active_touch(self) -> _ActiveTouch:
+        if self._touch is None:
+            msg = "Accessed active touch while FSM is idle."
+            raise RuntimeError(msg)
+        return self._touch
 
     def generate_gesture(
         self, point: models.TouchEvent | None
@@ -64,7 +78,7 @@ class SingleTouchFSM(statemachine.StateChart):
 
         # Traverse state machine
         if self.idle.is_active:
-            self._start_point = point
+            self._touch = _ActiveTouch(start=point, last=point)
             self.touch_down(point)
         elif self.down.is_active:
             if self._should_drag(point):
@@ -76,31 +90,23 @@ class SingleTouchFSM(statemachine.StateChart):
         ) and self._should_drag(point):
             self.drag(point)
 
-        self._last_point = point
+        self._active_touch.last = point
         return self._current_gesture
 
     # --- Conditions ---
     def _should_hold(self, point: models.TouchEvent) -> bool:
         """Must satisfy distance and duration thresholds."""
-        if self._start_point is None:
-            return False
-
-        distance = self._start_point.distance_to(point)
-        duration = self._start_point.clock_offset_from(point)
+        distance = self._active_touch.start.distance_to(point)
+        duration = self._active_touch.start.clock_offset_from(point)
         return self._conf.hold.threshold_is_met(distance, duration)
 
     def _should_drag(self, point: models.TouchEvent) -> bool:
         """Must satisfy distance threshold or be a unique dragging point."""
-        if self._start_point is None:
-            return False
-
         # If already dragging, only trigger a transition if finger moved.
         if self.dragging.is_active:
-            if self._last_point is None:
-                return False
-            return point.vector != self._last_point.vector
+            return point.vector != self._active_touch.last.vector
 
-        distance = self._start_point.distance_to(point)
+        distance = self._active_touch.start.distance_to(point)
         return self._conf.drag.threshold_is_met(distance)
 
     # --- Action Hooks ---
@@ -112,65 +118,52 @@ class SingleTouchFSM(statemachine.StateChart):
 
     def on_hold(self, point: models.TouchEvent) -> None:
         """Generate a HOLD gesture."""
-        if self._start_point is None:
-            msg = "_start_point is None."
-            raise RuntimeError(msg)
-
         self._current_gesture = models.SingleTouchGesture(
             state=enums.SingleTouchState.HOLD,
-            start=self._start_point,
+            start=self._active_touch.start,
             end=point,
         )
 
     def on_drag(self, point: models.TouchEvent) -> None:
         """Generate a DRAG gesture."""
-        if self._start_point is None:
-            msg = "_start_point is None."
-            raise RuntimeError(msg)
-
         self._current_gesture = models.SingleTouchGesture(
             state=enums.SingleTouchState.DRAG,
-            start=self._start_point,
+            start=self._active_touch.start,
             end=point,
         )
 
     def on_release(self) -> None:
         """Generate one of FAST TAP, SWIPE, or RELEASE gestures."""
-        if self._start_point is None:
-            msg = "_start_point is None."
-            raise RuntimeError(msg)
+        start_point = self._active_touch.start
+        last_point = self._active_touch.last
 
-        if self._last_point is None:
-            msg = "_last_point is None."
-            raise RuntimeError(msg)
-
-        distance = self._start_point.distance_to(self._last_point)
-        duration = self._start_point.clock_offset_from(self._last_point)
+        distance = start_point.distance_to(last_point)
+        duration = start_point.clock_offset_from(last_point)
 
         # FAST TAP gesture
         if self._conf.fast_tap.threshold_is_met(distance, duration):
             self._current_gesture = models.SingleTouchGesture(
                 state=enums.SingleTouchState.FAST_TAP,
-                start=self._start_point,
-                end=self._last_point,
+                start=start_point,
+                end=last_point,
             )
         # SWIPE gesture
         elif self._conf.swipe.threshold_is_met(distance, duration):
-            dx, dy = self._start_point.vector_to(self._last_point)
+            dx, dy = start_point.vector_to(last_point)
             if abs(dx) > abs(dy):
                 dr = enums.Direction.RIGHT if dx > 0 else enums.Direction.LEFT
             else:
                 dr = enums.Direction.DOWN if dy > 0 else enums.Direction.UP
             self._current_gesture = models.SingleTouchGesture(
                 state=enums.SingleTouchState.SWIPE,
-                start=self._start_point,
-                end=self._last_point,
+                start=start_point,
+                end=last_point,
                 direction=dr,
             )
         # RELEASE gesture
         else:
             self._current_gesture = models.SingleTouchGesture(
                 state=enums.SingleTouchState.RELEASE,
-                start=self._start_point,
-                end=self._last_point,
+                start=start_point,
+                end=last_point,
             )
