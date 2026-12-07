@@ -11,8 +11,6 @@ from pireader.common import enums, models
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-type Gesture = models.SingleTouchGesture | models.MultiTouchGesture
-
 
 class _ActiveSingleTouchState(TypedDict):
     gesture: models.SingleTouchGesture
@@ -38,7 +36,7 @@ class GestureResolver:
         }
         self._lock = threading.Lock()
 
-    def poll_for_resolved_gestures(self) -> Sequence[Gesture]:
+    def poll_for_resolved_gestures(self) -> Sequence[models.Gesture]:
         """Emit time-expired gestures through polling.
 
         Returns:
@@ -87,7 +85,7 @@ class GestureResolver:
             return [*single_touches, multi_touch]
         return single_touches
 
-    def resolve_gestures(self, gestures: Sequence[Gesture]) -> None:
+    def resolve_gestures(self, gestures: Sequence[models.Gesture]) -> None:
         """Resolve gestures that require further processing."""
         for gesture in gestures:
             if (

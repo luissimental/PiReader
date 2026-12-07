@@ -6,8 +6,6 @@ from pireader.common import enums, models
 if TYPE_CHECKING:
     from pireader.render import widget
 
-
-type Gesture = models.SingleTouchGesture | models.MultiTouchGesture
 _DOWN_STATES = frozenset(
     {enums.SingleTouchState.DOWN, enums.MultiTouchState.POINTER_DOWN}
 )
@@ -17,7 +15,7 @@ _CANCEL_STATES = frozenset(
 
 
 def _unwrap_gesture(
-    gesture: Gesture | None,
+    gesture: models.Gesture | None,
 ) -> list[models.SingleTouchGesture]:
     """Return the single-touch gestures contained in the gesture."""
     if gesture is None:
@@ -28,14 +26,14 @@ def _unwrap_gesture(
     return [gesture]
 
 
-def _make_no_op[T: Gesture](gesture: T) -> T:  # pragma: no cover
+def _make_no_op[T: models.Gesture](gesture: T) -> T:  # pragma: no cover
     """Replace gesture state with NO_OP."""
     if isinstance(gesture, models.MultiTouchGesture):
         return dataclasses.replace(gesture, state=enums.MultiTouchState.NO_OP)
     return dataclasses.replace(gesture, state=enums.SingleTouchState.NO_OP)
 
 
-def _make_cancel[T: Gesture](gesture: T) -> T:  # pragma: no cover
+def _make_cancel[T: models.Gesture](gesture: T) -> T:  # pragma: no cover
     """Replace all gesture states with CANCEL."""
     if isinstance(gesture, models.MultiTouchGesture):
         return dataclasses.replace(
@@ -69,8 +67,8 @@ class GestureRouter:
         self._root: widget.Widget = root
         self._mode: Literal["NORMAL", "CANCELED", "WAIT"] = "NORMAL"
         self._active_targets: dict[int, widget.Widget] = {}
-        self._active_gestures: dict[int, Gesture] = {}
-        self._last_gesture: Gesture | None = None
+        self._active_gestures: dict[int, models.Gesture] = {}
+        self._last_gesture: models.Gesture | None = None
 
     def cancel_active_gestures(self) -> bool:
         """Cancel active gestures to signal a focus loss to widgets.
@@ -93,7 +91,7 @@ class GestureRouter:
         self._active_targets.clear()
         return handled_cancel
 
-    def _record_gesture(self, gesture: Gesture) -> None:
+    def _record_gesture(self, gesture: models.Gesture) -> None:
         """Record the active gesture."""
         if isinstance(gesture, models.MultiTouchGesture):
             key = -1
@@ -102,7 +100,7 @@ class GestureRouter:
 
         self._active_gestures[key] = gesture
 
-    def _clean_up_stream(self, gesture: Gesture) -> None:
+    def _clean_up_stream(self, gesture: models.Gesture) -> None:
         """Update active targets and gestures when a gesture lifecycle ends."""
         if (
             not gesture.state.is_lifecycle_end
@@ -129,7 +127,7 @@ class GestureRouter:
         if isinstance(gesture, models.MultiTouchGesture):
             self._active_gestures.pop(-1, None)
 
-    def _route_to_targets(self, gesture: Gesture) -> bool:
+    def _route_to_targets(self, gesture: models.Gesture) -> bool:
         """Dispatch a gesture to its active target(s).
 
         Returns:
@@ -167,7 +165,7 @@ class GestureRouter:
         ]
         return any(bools)
 
-    def route(self, gesture: Gesture) -> bool:
+    def route(self, gesture: models.Gesture) -> bool:
         """Route a gesture and return whether a target handled it."""
         if gesture.state.bypass_router and self._mode != "CANCELED":
             return self._root.propagate_gesture(gesture) is not None

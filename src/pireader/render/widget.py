@@ -15,8 +15,7 @@ if TYPE_CHECKING:
 type Handler = gestures.Handler
 type HandlerKey = gestures.HandlerKey
 type Callback = gestures.Callback
-type WidgetStyle = models.WidgetStyle
-Gesture = models.SingleTouchGesture | models.MultiTouchGesture
+WidgetStyle = models.WidgetStyle
 AffineMatrix = matrix.AffineMatrix
 Size = models.Size
 Vector2D = models.Vector2D
@@ -159,6 +158,10 @@ class Widget(mixins.InitReprMixin):
         self._scale = Vector2D(1.0, 1.0)
         self._handlers = {}
         self._register_decorated_methods()
+        self._on_mount()
+
+    def _on_mount(self) -> None:
+        """Perform setup after the widget is initialized."""
 
     # --- Widget Hierarchy Properties ---
     @property
@@ -650,7 +653,7 @@ class Widget(mixins.InitReprMixin):
         else:
             self._connect_no_op_callback()
 
-    def dispatch_gesture(self, gesture: Gesture) -> bool:
+    def dispatch_gesture(self, gesture: models.Gesture) -> bool:
         """Run this widget's handlers until one returns True."""
         if not self._handlers:
             return False
@@ -661,7 +664,7 @@ class Widget(mixins.InitReprMixin):
 
         return False
 
-    def propagate_gesture(self, gesture: Gesture) -> Widget | None:
+    def propagate_gesture(self, gesture: models.Gesture) -> Widget | None:
         """Route a gesture through hit children and bubble up.
 
         Returns:

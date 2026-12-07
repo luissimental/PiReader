@@ -9,8 +9,6 @@ if TYPE_CHECKING:
 
     from pireader.common import models
 
-type Gesture = models.SingleTouchGesture | models.MultiTouchGesture
-
 
 class GestureEngine:
     """Process TouchEvents into single-touch and multi-touch gestures."""
@@ -21,7 +19,7 @@ class GestureEngine:
 
     def process_touch_events(
         self, touch_events: list[models.TouchEvent]
-    ) -> Sequence[Gesture]:
+    ) -> Sequence[models.Gesture]:
         """Process TouchEvents into single-touch and multi-touch gestures.
 
         Args:

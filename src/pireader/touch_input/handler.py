@@ -12,8 +12,6 @@ if TYPE_CHECKING:
     from pireader.hardware import hal
     from pireader.render import widget
 
-type Gesture = models.SingleTouchGesture | models.MultiTouchGesture
-
 
 class TouchHandler:
     """Process touch input and route gestures to the widget tree.
@@ -33,7 +31,7 @@ class TouchHandler:
         self._engine = engine.GestureEngine()
         self._resolver = resolver.GestureResolver()
         self.router = router.GestureRouter(root)
-        self._queue = queue.Queue[Gesture]()
+        self._queue = queue.Queue[models.Gesture]()
 
     def tick(self) -> None:
         """Poll for gestures and route one to the widget tree."""

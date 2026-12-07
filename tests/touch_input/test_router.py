@@ -4,7 +4,6 @@ from pireader.common import enums, models
 from pireader.render import widget
 from pireader.touch_input import gestures, router
 
-type Gesture = models.SingleTouchGesture | models.MultiTouchGesture
 SingleTouch = enums.SingleTouchState
 MultiTouch = enums.MultiTouchState
 
@@ -16,7 +15,7 @@ class RouterTester:
         self.calls: list[tuple[str, str]] = []
 
         @gestures.on_gesture()
-        def callback(receiver: widget.Widget, gesture: Gesture) -> bool:
+        def callback(receiver: widget.Widget, gesture: models.Gesture) -> bool:
             if isinstance(gesture, models.MultiTouchGesture):
                 gesture_str = f"MT {gesture.state.name}"
             else:

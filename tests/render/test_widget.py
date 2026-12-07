@@ -10,8 +10,6 @@ from tests import utils
 if TYPE_CHECKING:
     import pytest_mock
 
-type Gesture = models.SingleTouchGesture | models.MultiTouchGesture
-
 AUTO = widget.AUTO
 
 
@@ -1061,21 +1059,21 @@ class TestWidgetGestureDispatch:
     def test_add_and_remove_widget_aware_handler(self) -> None:
         """Two-argument handlers receive their widget and can be removed."""
         target = widget.Widget()
-        gesture = utils.new_st_gesture()
-        calls: list[tuple[widget.Widget, Gesture]] = []
+        single_touch = utils.new_st_gesture()
+        calls: list[tuple[widget.Widget, models.Gesture]] = []
 
         @gestures.on_gesture(enums.SingleTouchState.DOWN)
-        def callback(receiver: widget.Widget, received: Gesture) -> bool:
-            calls.append((receiver, received))
+        def callback(receiver: widget.Widget, gesture: models.Gesture) -> bool:
+            calls.append((receiver, gesture))
             return True
 
         assert target.connect(callback) == [callback]
-        assert target.dispatch_gesture(gesture) is True
-        assert calls == [(target, gesture)]
+        assert target.dispatch_gesture(single_touch) is True
+        assert calls == [(target, single_touch)]
 
         assert target.disconnect(callback) == [callback]
-        assert target.dispatch_gesture(gesture) is False
-        assert calls == [(target, gesture)]
+        assert target.dispatch_gesture(single_touch) is False
+        assert calls == [(target, single_touch)]
 
     def test_connect_skips_already_present_callback(self) -> None:
         """Skip registering already present callback."""
@@ -1210,10 +1208,10 @@ class TestWidgetGestureDispatch:
     def test_propagate_ignores_gestures_outside_widget(self) -> None:
         """A gesture outside the root's bounds is not dispatched."""
         root = self._widget_with_bounds(0, 0, 100, 100)
-        calls: list[Gesture] = []
+        calls: list[models.Gesture] = []
 
         @gestures.on_gesture()
-        def root_callback(gesture: Gesture) -> bool:
+        def root_callback(gesture: models.Gesture) -> bool:
             calls.append(gesture)
             return True
 
@@ -1234,7 +1232,7 @@ class TestWidgetGestureDispatch:
         )
 
         @gestures.on_gesture()
-        def child_callback(gesture: Gesture) -> bool:
+        def child_callback(gesture: models.Gesture) -> bool:
             return gesture is multi_touch
 
         child.connect(child_callback)

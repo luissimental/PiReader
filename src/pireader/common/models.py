@@ -9,6 +9,8 @@ from pireader.common import enums, mixins
 if TYPE_CHECKING:
     from collections.abc import Iterator
 
+type Gesture = SingleTouchGesture | MultiTouchGesture
+
 
 def _clip(value: float) -> float:
     """Clip the value between 0.0 and 1.0."""
