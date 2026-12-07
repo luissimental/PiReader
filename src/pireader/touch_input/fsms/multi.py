@@ -1,11 +1,21 @@
 """State machine for generating multi-touch gestures."""
 
+import dataclasses
 import math
 
 import statemachine
 
 from pireader import config
 from pireader.common import enums, geometry, models
+
+
+@dataclasses.dataclass(kw_only=True, slots=True)
+class _StartTouches:
+    first: models.TouchEvent
+    second: models.TouchEvent
+    midpoint: models.Vector2D
+    distance: float
+    angle: float
 
 
 class MultiTouchFSM(statemachine.StateChart):
@@ -38,12 +48,15 @@ class MultiTouchFSM(statemachine.StateChart):
     ) -> None:
         super().__init__()
         self._conf = config
-        self._start_first: models.TouchEvent | None = None
-        self._start_second: models.TouchEvent | None = None
-        self._start_midpoint: models.Vector2D | None = None
-        self._start_distance = 0.0
-        self._start_angle = 0.0
+        self._start_touches: _StartTouches | None = None
         self._current_gesture: models.MultiTouchGesture | None = None
+
+    @property
+    def _start(self) -> _StartTouches:
+        if self._start_touches is None:
+            msg = "Accessed start touches while FSM is idle."
+            raise RuntimeError(msg)
+        return self._start_touches
 
     def generate_gesture(
         self,
@@ -82,11 +95,13 @@ class MultiTouchFSM(statemachine.StateChart):
         self, first_touch: models.TouchEvent, second_touch: models.TouchEvent
     ) -> None:
         """Set up cached variables."""
-        self._start_first = first_touch
-        self._start_second = second_touch
-        self._start_midpoint = first_touch.midpoint_to(second_touch)
-        self._start_distance = first_touch.distance_to(second_touch)
-        self._start_angle = first_touch.degrees_to(second_touch)
+        self._start_touches = _StartTouches(
+            first=first_touch,
+            second=second_touch,
+            midpoint=first_touch.midpoint_to(second_touch),
+            distance=first_touch.distance_to(second_touch),
+            angle=first_touch.degrees_to(second_touch),
+        )
 
     # --- Conditions ---
     def _should_hold(
@@ -140,18 +155,6 @@ class MultiTouchFSM(statemachine.StateChart):
         second: models.SingleTouchGesture,
     ) -> None:
         """Generate one of PAN, ZOOM, ROTATE, or a combination gesture."""
-        if self._start_first is None:
-            msg = "_start_first is None."
-            raise RuntimeError(msg)
-
-        if self._start_second is None:
-            msg = "_start_second is None."
-            raise RuntimeError(msg)
-
-        if self._start_midpoint is None:
-            msg = "_start_midpoint is None."
-            raise RuntimeError(msg)
-
         gesture_state = enums.MultiTouchState.NO_OP
         offset_vector: models.Vector2D | None = None
         scale_factor = 1.0
@@ -160,21 +163,21 @@ class MultiTouchFSM(statemachine.StateChart):
         current_midpoint = first.end.midpoint_to(second.end)
         is_drag = first.state is second.state is enums.SingleTouchState.DRAG
         if is_drag and self._conf.pan.threshold_is_met(
-            self._start_midpoint, current_midpoint
+            self._start.midpoint, current_midpoint
         ):
-            offset_vector = current_midpoint - self._start_midpoint
+            offset_vector = current_midpoint - self._start.midpoint
             gesture_state |= enums.MultiTouchState.PAN
 
         # ZOOM gesture
         curr_dist = first.end.distance_to(second.end)
-        if self._conf.zoom.threshold_is_met(curr_dist - self._start_distance):
-            if not math.isclose(self._start_distance, 0):  # pragma: no branch
-                scale_factor = curr_dist / self._start_distance
+        if self._conf.zoom.threshold_is_met(curr_dist - self._start.distance):
+            if not math.isclose(self._start.distance, 0):  # pragma: no branch
+                scale_factor = curr_dist / self._start.distance
             gesture_state |= enums.MultiTouchState.ZOOM
 
         # ROTATE gesture
         current_angle = first.end.degrees_to(second.end)
-        angular_diff = geometry.angular_diff(self._start_angle, current_angle)
+        angular_diff = geometry.angular_diff(self._start.angle, current_angle)
         if self._conf.rotate.threshold_is_met(abs(angular_diff)):
             gesture_state |= enums.MultiTouchState.ROTATE
 
