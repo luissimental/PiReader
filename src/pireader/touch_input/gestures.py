@@ -30,7 +30,7 @@ SingleTouch = models.SingleTouchGesture
 MultiTouch = models.MultiTouchGesture
 Gesture = SingleTouch | MultiTouch
 type Widget = widget.Widget
-type GestureState = enums.SingleTouchState | enums.MultiTouchState
+type GestureState = enums.GestureState
 
 # --- Public Types ---
 type Callback[R: _Return] = _Wrapper[..., R]
@@ -353,9 +353,9 @@ def _handler_factory[**P, R: _Return](
         return dataclasses.replace(func, func=adapted, receiver_=receiver)
 
     def state_filtered(gesture: Gesture) -> _Return:
-        if gesture.state in states:
+        if any(gesture.state.matches(state) for state in states):
             return adapted(gesture)
-        return None  # pyright: ignore[reportReturnType]
+        return None
 
     raw_fn = func.raw_func
     functools.update_wrapper(state_filtered, raw_fn)
@@ -385,12 +385,11 @@ def normalize_callback[R: _Return](
     injectable = type(receiver) if func.is_classmethod else receiver
     annotations = [p.annotation for p in params if p.annotation is not p.empty]
     if len(annotations) != len_params:
-        if inspect.ismethod(target_func):  # func is bound with extra param
+        if inspect.ismethod(target_func):  # func is bound and with extra param
             return _handler_factory(func, injectable, "GESTURE")
         if len_params == 1:
             return _handler_factory(func, injectable, "RECEIVER")
-        if len_params == _MAX_PARAMS:  # pragma: no branch
-            return _handler_factory(func, injectable, "RECEIVER", "GESTURE")
+        return _handler_factory(func, injectable, "RECEIVER", "GESTURE")
 
     # Find argument order for annotated params
     ordered_args: list[Literal["RECEIVER", "GESTURE"]] = []

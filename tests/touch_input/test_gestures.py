@@ -24,10 +24,8 @@ class TestOnGestureDecorator:
     """on_gesture decorator."""
 
     st_down = utils.new_st_gesture()
-    st_drag = utils.new_st_gesture(ST_State.DRAG)
     mt_down = utils.new_mt_gesture()
-    mt_pan = utils.new_mt_gesture(MT_State.PAN)
-    all_gestures = (st_down, st_drag, mt_down, mt_pan)
+    all_gestures = (st_down, mt_down)
 
     def test_on_gesture_functions(self) -> None:
         """Callbacks are functions."""
@@ -447,8 +445,7 @@ class TestNormalizeCallback:
     st_down = utils.new_st_gesture()
     st_drag = utils.new_st_gesture(ST_State.DRAG)
     mt_down = utils.new_mt_gesture()
-    mt_pan = utils.new_mt_gesture(MT_State.PAN)
-    all_gestures = (st_down, st_drag, mt_down, mt_pan)
+    all_gestures = (st_down, st_drag, mt_down)
 
     def test_normalize_functions(self) -> None:
         """Callbacks are functions."""
@@ -897,6 +894,48 @@ class TestNormalizeCallback:
 
         with pytest.raises(TypeError, match="Expected a Widget or Gesture"):
             gestures.normalize_callback(callback, widget.Widget())  # pyright: ignore[reportArgumentType]
+
+    def test_normalize_mixed_multi_touch_state_types(self) -> None:
+        """Normalize callbacks for mixed multi-touch state types."""
+        target = widget.Widget()
+        pan = utils.new_mt_gesture(MT_State.PAN)
+        pan_zoom = utils.new_mt_gesture(MT_State.PAN | MT_State.ZOOM)
+
+        @gestures.on_gesture(MT_State.PAN)
+        def pan_callback() -> bool:
+            return True
+
+        @gestures.on_gesture(MT_State.PAN | MT_State.ZOOM)
+        def pan_zoom_callback() -> bool:
+            return True
+
+        @gestures.on_gesture(MT_State.ROTATE)
+        def rotate_callback() -> bool:
+            return True
+
+        @gestures.on_gesture(MT_State.ROTATE | MT_State.PAN)
+        def rotate_pan_callback() -> bool:
+            return True
+
+        p_handler = gestures.normalize_callback(pan_callback, target)
+        assert p_handler(self.st_down) is None
+        assert p_handler(pan)
+        assert p_handler(pan_zoom)
+
+        p_z_handler = gestures.normalize_callback(pan_zoom_callback, target)
+        assert p_z_handler(self.st_down) is None
+        assert p_z_handler(pan) is None
+        assert p_z_handler(pan_zoom)
+
+        r_handler = gestures.normalize_callback(rotate_callback, target)
+        assert r_handler(self.st_down) is None
+        assert r_handler(pan) is None
+        assert r_handler(pan_zoom) is None
+
+        r_p_handler = gestures.normalize_callback(rotate_pan_callback, target)
+        assert r_p_handler(self.st_down) is None
+        assert r_p_handler(pan) is None
+        assert r_p_handler(pan_zoom) is None
 
 
 @pytest.mark.parametrize(

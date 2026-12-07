@@ -3,6 +3,8 @@
 
 import enum
 
+type GestureState = SingleTouchState | MultiTouchState
+
 
 class SingleTouchState(enum.Enum):
     """Identifiers for the states of single-touch gestures."""
@@ -33,6 +35,10 @@ class SingleTouchState(enum.Enum):
     def bypass_router(self) -> bool:
         """Return whether this state bypasses the router."""
         return self is SingleTouchState.SLOW_TAP
+
+    def matches(self, target: GestureState) -> bool:
+        """Return whether this state matches the target state."""
+        return self is target
 
 
 class MultiTouchState(enum.Flag):
@@ -76,6 +82,14 @@ class MultiTouchState(enum.Flag):
     def bypass_router(self) -> bool:
         """Return whether this state bypasses the router."""
         return MultiTouchState.SLOW_TAP in self
+
+    def matches(self, target: GestureState) -> bool:
+        """Return whether this state matches the target state."""
+        if not isinstance(target, MultiTouchState):
+            return False
+        if target is MultiTouchState.NO_OP:
+            return self is MultiTouchState.NO_OP
+        return target in self
 
 
 class Direction(enum.Flag):
