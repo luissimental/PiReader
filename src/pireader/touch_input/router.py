@@ -91,15 +91,6 @@ class GestureRouter:
         self._active_targets.clear()
         return handled_cancel
 
-    def _record_gesture(self, gesture: models.Gesture) -> None:
-        """Record the active gesture."""
-        if isinstance(gesture, models.MultiTouchGesture):
-            key = -1
-        else:
-            key = gesture.start.id
-
-        self._active_gestures[key] = gesture
-
     def _clean_up_stream(self, gesture: models.Gesture) -> None:
         """Update active targets and gestures when a gesture lifecycle ends."""
         if (
@@ -121,8 +112,8 @@ class GestureRouter:
         current_touches = _unwrap_gesture(gesture)
         endings = [g for g in current_touches if g.state.is_lifecycle_end]
         for single_touch in endings:
-            self._active_targets.pop(single_touch.start.id, None)
-            self._active_gestures.pop(single_touch.start.id, None)
+            self._active_targets.pop(single_touch.touch_id, None)
+            self._active_gestures.pop(single_touch.touch_id, None)
 
         if isinstance(gesture, models.MultiTouchGesture):
             self._active_gestures.pop(-1, None)
@@ -159,9 +150,9 @@ class GestureRouter:
             to_dispatch = [t for t in current_touches if t not in last_touches]
 
         bools = [
-            self._active_targets[touch.start.id].dispatch_gesture(touch)
+            self._active_targets[touch.touch_id].dispatch_gesture(touch)
             for touch in to_dispatch
-            if touch.start.id in self._active_targets
+            if touch.touch_id in self._active_targets
         ]
         return any(bools)
 
@@ -170,7 +161,7 @@ class GestureRouter:
         if gesture.state.bypass_router and self._mode != "CANCELED":
             return self._root.propagate_gesture(gesture) is not None
 
-        self._record_gesture(gesture)
+        self._active_gestures[gesture.touch_id] = gesture
         if self._mode != "NORMAL":
             self._clean_up_stream(gesture)
             if not self._active_gestures:
@@ -181,8 +172,7 @@ class GestureRouter:
         if gesture.state == enums.SingleTouchState.DOWN:
             target = self._root.propagate_gesture(_make_no_op(gesture))
             if target is not None:
-                # SingleTouchState guarantees single-touch gesture
-                self._active_targets[gesture.start.id] = target  # pyright: ignore[reportAttributeAccessIssue]
+                self._active_targets[gesture.touch_id] = target
 
         # Skip handling single-touch gestures during multi-touch promotion,
         # execpt for CANCEL gestures

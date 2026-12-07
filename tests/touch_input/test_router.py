@@ -19,7 +19,7 @@ class RouterTester:
             if isinstance(gesture, models.MultiTouchGesture):
                 gesture_str = f"MT {gesture.state.name}"
             else:
-                gesture_str = f"ST {gesture.state.name} {gesture.start.id}"
+                gesture_str = f"ST {gesture.state.name} {gesture.touch_id}"
             self.calls.append((receiver.name, gesture_str))
             return True
 

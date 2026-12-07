@@ -121,6 +121,9 @@ class SingleTouchGesture:
     """The data of a single-touch gesture.
 
     Attributes:
+      touch_id:
+        The identifier of which finger is making contact. -1 for multi-touch
+        to distinguish between single-touch gestures.
       state:
         The state of the single-touch gesture.
       start:
@@ -134,6 +137,7 @@ class SingleTouchGesture:
 
     """
 
+    touch_id: int = dataclasses.field(init=False)
     state: enums.SingleTouchState
     start: TouchEvent
     end: TouchEvent
@@ -141,12 +145,19 @@ class SingleTouchGesture:
     direction: enums.Direction | None = None
     tap_count: int = 0
 
+    def __post_init__(self) -> None:
+        """Assign attributes after init."""
+        object.__setattr__(self, "touch_id", self.start.id)
+
 
 @dataclasses.dataclass(frozen=True, kw_only=True, slots=True, eq=False)
 class MultiTouchGesture:
     """The data of a multi-touch gesture.
 
     Attributes:
+      touch_id:
+        The identifier of which finger is making contact. -1 for multi-touch
+        to distinguish between single-touch gestures.
       state:
         The state of the multi-touch gesture.
       first:
@@ -168,6 +179,7 @@ class MultiTouchGesture:
 
     """
 
+    touch_id: int = dataclasses.field(init=False, default=-1)
     state: enums.MultiTouchState
     first: SingleTouchGesture
     second: SingleTouchGesture
