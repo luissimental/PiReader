@@ -12,9 +12,11 @@ if TYPE_CHECKING:
 @pytest.fixture
 def mock_handler(mocker: pytest_mock.MockerFixture) -> handler.TouchHandler:
     """Return a mocked TouchHandler."""
-    return handler.TouchHandler(
-        driver=mocker.Mock(), engine=mocker.Mock(), resolver=mocker.Mock()
-    )
+    mocker.patch("pireader.touch_input.handler.touch")
+    mocker.patch("pireader.touch_input.handler.engine")
+    mocker.patch("pireader.touch_input.handler.resolver")
+    mocker.patch("pireader.touch_input.handler.router")
+    return handler.TouchHandler(mocker.Mock(), mocker.Mock())
 
 
 class TestTouchHandlerPollForGesture:
@@ -24,11 +26,8 @@ class TestTouchHandlerPollForGesture:
         self, mock_handler: pytest_mock.MockType
     ) -> None:
         """Calls resolver method."""
-        mock_handler._resolver.poll_for_resolved_gestures.return_value = (
-            [],
-            None,
-        )
-        mock_handler.poll_for_gesture()
+        mock_handler._resolver.poll_for_resolved_gestures.return_value = []
+        mock_handler.tick()
 
         mock_handler._resolver.poll_for_resolved_gestures.assert_called_once()
 
@@ -36,63 +35,55 @@ class TestTouchHandlerPollForGesture:
         self, mock_handler: pytest_mock.MockType
     ) -> None:
         """Return queued single-touch gesture."""
-        mock_handler._resolver.poll_for_resolved_gestures.return_value = (
-            [],
-            None,
-        )
+        mock_handler._resolver.poll_for_resolved_gestures.return_value = []
         gesture = utils.new_st_gesture()
         mock_handler._queue.put_nowait(gesture)
 
-        result = mock_handler.poll_for_gesture()
+        mock_handler.tick()
 
         assert mock_handler._queue.empty()
-        assert result is gesture
+        mock_handler.router.route.assert_called_once_with(gesture)
 
     def test_poll_returns_queued_resolved_single_touch_gesture(
         self, mock_handler: pytest_mock.MockType
     ) -> None:
         """Return queued, resolved single-touch gesture."""
         gesture = utils.new_st_gesture()
-        mock_handler._resolver.poll_for_resolved_gestures.return_value = (
-            [gesture],
-            None,
-        )
+        mock_handler._resolver.poll_for_resolved_gestures.return_value = [
+            gesture
+        ]
 
-        result = mock_handler.poll_for_gesture()
+        mock_handler.tick()
 
         assert mock_handler._queue.empty()
-        assert result is gesture
+        mock_handler.router.route.assert_called_once_with(gesture)
 
     def test_poll_returns_queued_multi_touch_gesture(
         self, mock_handler: pytest_mock.MockType
     ) -> None:
         """Return queued multi-touch gesture."""
-        mock_handler._resolver.poll_for_resolved_gestures.return_value = (
-            [],
-            None,
-        )
+        mock_handler._resolver.poll_for_resolved_gestures.return_value = []
         gesture = utils.new_mt_gesture()
         mock_handler._queue.put_nowait(gesture)
 
-        result = mock_handler.poll_for_gesture()
+        mock_handler.tick()
 
         assert mock_handler._queue.empty()
-        assert result is gesture
+        mock_handler.router.route.assert_called_once_with(gesture)
 
     def test_poll_returns_queued_resolved_multi_touch_gesture(
         self, mock_handler: pytest_mock.MockType
     ) -> None:
         """Return queued, resolved multi-touch gesture."""
         gesture = utils.new_mt_gesture()
-        mock_handler._resolver.poll_for_resolved_gestures.return_value = (
-            [],
-            gesture,
-        )
+        mock_handler._resolver.poll_for_resolved_gestures.return_value = [
+            gesture
+        ]
 
-        result = mock_handler.poll_for_gesture()
+        mock_handler.tick()
 
         assert mock_handler._queue.empty()
-        assert result is gesture
+        mock_handler.router.route.assert_called_once_with(gesture)
 
 
 class TestTouchHandlerTouchInterruptHandler:
@@ -105,10 +96,10 @@ class TestTouchHandlerTouchInterruptHandler:
         touch = utils.new_touch(-1, -1, -1)
         single_touch = utils.new_st_gesture()
         multi_touch = utils.new_mt_gesture()
-        mock_handler._engine.process_touch_events.return_value = (
-            [single_touch],
+        mock_handler._engine.process_touch_events.return_value = [
+            single_touch,
             multi_touch,
-        )
+        ]
 
         mock_handler._touch_interrupt_handler([touch])
 
@@ -116,7 +107,7 @@ class TestTouchHandlerTouchInterruptHandler:
             [touch]
         )
         mock_handler._resolver.resolve_gestures.assert_called_once_with(
-            [single_touch], multi_touch
+            [single_touch, multi_touch]
         )
 
     def test_handler_queues_single_touch_gestures(
@@ -126,8 +117,8 @@ class TestTouchHandlerTouchInterruptHandler:
         gesture1 = utils.new_st_gesture()
         gesture2 = utils.new_st_gesture()
         mock_handler._engine.process_touch_events.return_value = [
-            [gesture1, gesture2],
-            None,
+            gesture1,
+            gesture2,
         ]
 
         mock_handler._touch_interrupt_handler([])
@@ -141,7 +132,7 @@ class TestTouchHandlerTouchInterruptHandler:
     ) -> None:
         """Queue multi-touch gesture."""
         gesture = utils.new_mt_gesture()
-        mock_handler._engine.process_touch_events.return_value = [[], gesture]
+        mock_handler._engine.process_touch_events.return_value = [gesture]
 
         mock_handler._touch_interrupt_handler([])
 

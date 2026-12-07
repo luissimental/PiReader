@@ -3,10 +3,15 @@
 import dataclasses
 import threading
 import time
-from typing import TypedDict
+from typing import TYPE_CHECKING, TypedDict
 
 from pireader import config
 from pireader.common import enums, models
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
+type Gesture = models.SingleTouchGesture | models.MultiTouchGesture
 
 
 class _ActiveSingleTouchState(TypedDict):
@@ -33,11 +38,7 @@ class GestureResolver:
         }
         self._lock = threading.Lock()
 
-    def poll_for_resolved_gestures(
-        self,
-    ) -> tuple[
-        list[models.SingleTouchGesture], models.MultiTouchGesture | None
-    ]:
+    def poll_for_resolved_gestures(self) -> Sequence[Gesture]:
         """Emit time-expired gestures through polling.
 
         Returns:
@@ -82,25 +83,24 @@ class GestureResolver:
                     self._active_multi_touch["gesture"] = None
                     self._active_multi_touch["tap_count"] = 1
 
-        return single_touches, multi_touch
+        if multi_touch:
+            return [*single_touches, multi_touch]
+        return single_touches
 
-    def resolve_gestures(
-        self,
-        single_touches: list[models.SingleTouchGesture],
-        multi_touch: models.MultiTouchGesture | None,
-    ) -> None:
+    def resolve_gestures(self, gestures: Sequence[Gesture]) -> None:
         """Resolve gestures that require further processing."""
-        for gesture in single_touches:
-            if (  # pragma: no branch
-                gesture.state is enums.SingleTouchState.FAST_TAP
+        for gesture in gestures:
+            if (
+                isinstance(gesture, models.SingleTouchGesture)
+                and gesture.state is enums.SingleTouchState.FAST_TAP
             ):
                 self._process_single_touch_fast_tap(gesture)
 
-        if (
-            multi_touch is not None
-            and multi_touch.state == enums.MultiTouchState.FAST_TAP
-        ):
-            self._process_multi_touch_fast_tap(multi_touch)
+            if (
+                isinstance(gesture, models.MultiTouchGesture)
+                and gesture.state == enums.MultiTouchState.FAST_TAP
+            ):
+                self._process_multi_touch_fast_tap(gesture)
 
     def _process_single_touch_fast_tap(
         self, gesture: models.SingleTouchGesture

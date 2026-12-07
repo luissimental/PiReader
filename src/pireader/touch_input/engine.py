@@ -5,7 +5,11 @@ from typing import TYPE_CHECKING
 from pireader.touch_input.fsms import multi, single
 
 if TYPE_CHECKING:
+    from collections.abc import Sequence
+
     from pireader.common import models
+
+type Gesture = models.SingleTouchGesture | models.MultiTouchGesture
 
 
 class GestureEngine:
@@ -17,9 +21,7 @@ class GestureEngine:
 
     def process_touch_events(
         self, touch_events: list[models.TouchEvent]
-    ) -> tuple[
-        list[models.SingleTouchGesture], models.MultiTouchGesture | None
-    ]:
+    ) -> Sequence[Gesture]:
         """Process TouchEvents into single-touch and multi-touch gestures.
 
         Args:
@@ -28,8 +30,7 @@ class GestureEngine:
             or more fingers have lifted from the screen.
 
         Returns:
-          A list of SingleTouchGestures and a MultiTouchGesture which may be
-          None.
+          A list of gestures.
 
         """
         single_touches: list[models.SingleTouchGesture] = []
@@ -42,7 +43,9 @@ class GestureEngine:
             first, second = single_touches
             multi_touch = self._multi_fsm.generate_gesture(first, second)
 
-        return single_touches, multi_touch
+        if multi_touch:
+            return [*single_touches, multi_touch]
+        return single_touches
 
     def _process_lifted_fingers(
         self, touch_events: list[models.TouchEvent]

@@ -65,9 +65,9 @@ class TestGestureEngineProcessTouchEvents:
             return_value=[mock_first, mock_second],
         )
 
-        result, _ = mock_engine.process_touch_events([])
+        result = mock_engine.process_touch_events([])
 
-        assert len(result) == 2
+        assert len(result) == 3
         assert mock_first in result
         assert mock_second in result
 
@@ -88,7 +88,7 @@ class TestGestureEngineProcessTouchEvents:
         mock_machine = mocker.Mock()
         mock_engine._multi_fsm = mock_machine
 
-        _, result = mock_engine.process_touch_events([])
+        result = mock_engine.process_touch_events([])
 
         mock_machine.generate_gesture.assert_called_once_with(
             mock_first, mock_second

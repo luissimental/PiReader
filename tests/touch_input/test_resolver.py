@@ -39,7 +39,7 @@ class TestGestureResolverPollForResolvedGestures:
             "tap_count": 1,
         }
 
-        result, _ = processor.poll_for_resolved_gestures()
+        result = processor.poll_for_resolved_gestures()
 
         assert 1 in processor._active_single_touches
         assert len(result) == 0
@@ -65,7 +65,7 @@ class TestGestureResolverPollForResolvedGestures:
             "tap_count": 1,
         }
 
-        result, _ = processor.poll_for_resolved_gestures()
+        result = processor.poll_for_resolved_gestures()
 
         assert 1 in processor._active_single_touches
         assert 2 in processor._active_single_touches
@@ -85,7 +85,7 @@ class TestGestureResolverPollForResolvedGestures:
             "tap_count": 2,
         }
 
-        result, _ = processor.poll_for_resolved_gestures()
+        result = processor.poll_for_resolved_gestures()
 
         assert len(processor._active_single_touches) == 0
         assert len(result) == 1
@@ -113,7 +113,7 @@ class TestGestureResolverPollForResolvedGestures:
             "tap_count": 3,
         }
 
-        result, _ = processor.poll_for_resolved_gestures()
+        result = processor.poll_for_resolved_gestures()
 
         assert len(processor._active_single_touches) == 0
         assert len(result) == 2
@@ -146,11 +146,11 @@ class TestGestureResolverPollForResolvedGestures:
         )
         processor._active_multi_touch = {"gesture": gesture, "tap_count": 1}
 
-        _, result = processor.poll_for_resolved_gestures()
+        result = processor.poll_for_resolved_gestures()
 
         assert processor._active_multi_touch["gesture"] is gesture
         assert processor._active_multi_touch["tap_count"] == 1
-        assert result is None
+        assert not result
 
     def test_poll_resolves_multi_touch_fast_tap(
         self, mock_time: pytest_mock.MockType
@@ -165,13 +165,14 @@ class TestGestureResolverPollForResolvedGestures:
         )
         processor._active_multi_touch = {"gesture": gesture, "tap_count": 2}
 
-        _, result = processor.poll_for_resolved_gestures()
+        result = processor.poll_for_resolved_gestures()
 
         assert processor._active_multi_touch["gesture"] is None
         assert processor._active_multi_touch["tap_count"] == 1
-        assert isinstance(result, models.MultiTouchGesture)
-        assert result.state == enums.MultiTouchState.SLOW_TAP
-        assert result.tap_count == 2
+        assert len(result) == 1
+        assert isinstance(result[0], models.MultiTouchGesture)
+        assert result[0].state == enums.MultiTouchState.SLOW_TAP
+        assert result[0].tap_count == 2
 
 
 class TestGestureResolverResolveGestures:
@@ -188,7 +189,7 @@ class TestGestureResolverResolveGestures:
             processor, "_process_single_touch_fast_tap"
         )
 
-        processor.resolve_gestures([gesture1, gesture2], None)
+        processor.resolve_gestures([gesture1, gesture2])
 
         expected = [mock.call(gesture1), mock.call(gesture2)]
         mock_process.assert_has_calls(expected)
@@ -203,7 +204,7 @@ class TestGestureResolverResolveGestures:
             processor, "_process_multi_touch_fast_tap"
         )
 
-        processor.resolve_gestures([], gesture)
+        processor.resolve_gestures([gesture])
 
         mock_process.assert_called_once_with(gesture)
 

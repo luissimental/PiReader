@@ -1,63 +1,55 @@
 """Central handler of processing touch events."""
 
+import contextlib
 import queue
 from typing import TYPE_CHECKING
 
 from pireader.common import models
+from pireader.drivers import touch
+from pireader.touch_input import engine, resolver, router
 
 if TYPE_CHECKING:
-    from pireader.drivers import touch
-    from pireader.touch_input import engine, resolver
+    from pireader.hardware import hal
+    from pireader.render import widget
+
+type Gesture = models.SingleTouchGesture | models.MultiTouchGesture
 
 
 class TouchHandler:
-    """Drive touch data through gesture generation and processing."""
+    """Process touch input and route gestures to the widget tree.
 
-    def __init__(
-        self,
-        *,
-        driver: touch.TouchDriver,
-        engine: engine.GestureEngine,
-        resolver: resolver.GestureResolver,
-    ) -> None:
-        self._driver = driver
-        self._engine = engine
-        self._resolver = resolver
-        self._queue = queue.Queue[
-            models.SingleTouchGesture | models.MultiTouchGesture
-        ]()
+    Attributes:
+      driver:
+        The touch driver interface.
+      router:
+        The gesture router interface.
 
-        self._driver.on_touch = self._touch_interrupt_handler
+    """
 
-    def poll_for_gesture(
-        self,
-    ) -> models.SingleTouchGesture | models.MultiTouchGesture | None:
-        """Return queued gestures through polling."""
-        resolved = self._resolver.poll_for_resolved_gestures()
-        single_touches, multi_touch = resolved
+    def __init__(self, hw: hal.PlatformHAL, root: widget.Widget) -> None:
+        self.driver = touch.TouchDriver(
+            hw, on_touch=self._touch_interrupt_handler
+        )
+        self._engine = engine.GestureEngine()
+        self._resolver = resolver.GestureResolver()
+        self.router = router.GestureRouter(root)
+        self._queue = queue.Queue[Gesture]()
 
-        for each_touch in single_touches:
-            self._queue.put_nowait(each_touch)
+    def tick(self) -> None:
+        """Poll for gestures and route one to the widget tree."""
+        gestures = self._resolver.poll_for_resolved_gestures()
+        for gesture in gestures:
+            self._queue.put_nowait(gesture)
 
-        if multi_touch is not None:
-            self._queue.put_nowait(multi_touch)
-
-        try:
-            return self._queue.get_nowait()
-        except queue.Empty:
-            return None
+        with contextlib.suppress(queue.Empty):
+            self.router.route(self._queue.get_nowait())
 
     def _touch_interrupt_handler(
         self, touch_events: list[models.TouchEvent]
     ) -> None:
         """Queue gestures generated from touch event processing."""
         gestures = self._engine.process_touch_events(touch_events)
-        single_touches, multi_touch = gestures
+        for gesture in gestures:
+            self._queue.put_nowait(gesture)
 
-        self._resolver.resolve_gestures(single_touches, multi_touch)
-
-        for each_touch in single_touches:
-            self._queue.put_nowait(each_touch)
-
-        if multi_touch is not None:
-            self._queue.put_nowait(multi_touch)
+        self._resolver.resolve_gestures(gestures)
