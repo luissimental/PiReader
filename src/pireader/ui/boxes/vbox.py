@@ -6,8 +6,6 @@ from typing import override
 from pireader.common import models
 from pireader.render import widget
 
-AUTO = widget.AUTO
-
 
 @dataclasses.dataclass(repr=False, slots=True, weakref_slot=True, eq=False)
 class VBox(widget.Widget):
@@ -50,10 +48,10 @@ class VBox(widget.Widget):
         total_height = 0
         auto_count = 0
         for child in self._children:
-            if child.init_height is AUTO:
-                auto_count += 1
-            else:
+            if isinstance(child.init_height, (int, float)):
                 total_height += child.init_height
+            else:
+                auto_count += 1
 
         # Calculate the max height a widget with auto height can have
         num = len(self._children)
