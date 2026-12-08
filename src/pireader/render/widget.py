@@ -36,34 +36,21 @@ class Widget(mixins.InitReprMixin):
     * Composite Pass transforms the final image by applying transformations
       such as translation, rotation, and scaling on each widget.
 
-    Step 1: Initialization
-    * Initialize a widget with init values and assign children with
+    Step 1: Layout Pass
+    * Initialize widgets with init values and assign children with
       `add_child()`.
-    * Note: The root widget has no parent.
+    * Note: The root widget has no parent so it must define a width and height.
 
     Example:
     >>> from pireader.common.enums import Color
     >>> from pireader.common.models import WidgetStyle
     >>> from pireader.render.widget import Widget
-    >>> root_window = Widget("RootWindow")
+    >>> root_window = Widget("RootWindow", width=480, height=800)
     >>> main_content = Widget("MainContent", y=10, height=100)  # auto x, width
     >>> main_content.style = WidgetStyle(background_color=Color.DARK_GRAY)
     >>> root_window.add_child(main_content)
 
-    Step 2: Layout Pass
-    * Measure the root widget's and its descendants' desired positions and
-      sizes depending on the initial position and size fields.
-    * Arrange the root widget's and its descendants' layout depending on the
-      desired positions and sizes.
-    * Note: descendant x, y, width, or height values being AUTO are calculated
-      during this stage.
-
-    Example:
-    >>> # Root currently has no width or height, so let's assign it here
-    >>> root_window.measure(480, 800)
-    >>> root_window.arrange()  # Arrange root using default values
-
-    Step 3: Paint Pass
+    Step 2: Paint Pass
     * Optionally assign the widget's `layout` field to a function that uses
       draw functions from the paint module to customize the widget's appearance
       further.
@@ -77,7 +64,7 @@ class Widget(mixins.InitReprMixin):
     >>> root_window.render_global(screen_image)
     >>> # paint.show_screen(screen_image)
 
-    Step 4: Composite Pass
+    Step 3: Composite Pass
     * Optionally transform the widget using the Composite Pass fields.
     * This stage is best suited for animations or frequent updates to avoid
       constant re-measuring and re-arranging in the Layout Pass stage.
@@ -366,6 +353,8 @@ class Widget(mixins.InitReprMixin):
         self._children.append(child)
         child._set_parent(self)
         child.invalidate_global_transform_cache()
+        self.measure()
+        self.arrange()
 
     def remove_child(self, child: Widget) -> None:
         """Remove a child from this widget."""
@@ -376,6 +365,8 @@ class Widget(mixins.InitReprMixin):
         self._children.remove(child)
         child._set_parent(None)
         child.invalidate_global_transform_cache()
+        self.measure()
+        self.arrange()
 
     # --- Layout Pass: Measure ---
     def measure(

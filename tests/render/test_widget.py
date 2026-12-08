@@ -319,7 +319,7 @@ class TestWidgetHierarchy:
 
     def test_add_child_sets_parent(self) -> None:
         """Adding a child sets its parent."""
-        root = widget.Widget()
+        root = widget.Widget(width=100, height=100)
         child = widget.Widget()
 
         root.add_child(child)
@@ -331,10 +331,24 @@ class TestWidgetHierarchy:
         assert child.parent is root
         assert len(child._children) == 0
 
+    def test_add_child_measures_and_arranges(
+        self, mocker: pytest_mock.MockerFixture
+    ) -> None:
+        """Adding a child measures and arranges the parent."""
+        root = widget.Widget(width=100, height=100)
+        child = widget.Widget()
+        measure = mocker.patch.object(root, "measure")
+        arrange = mocker.patch.object(root, "arrange")
+
+        root.add_child(child)
+
+        measure.assert_called_once_with()
+        arrange.assert_called_once_with()
+
     def test_add_child_reparents_widget(self) -> None:
         """Adding a child with a parent reparents the widget."""
-        root1 = widget.Widget()
-        root2 = widget.Widget()
+        root1 = widget.Widget(width=100, height=100)
+        root2 = widget.Widget(width=100, height=100)
         child = widget.Widget()
         root1._children = [child]
         child._set_parent(root1)
@@ -353,7 +367,7 @@ class TestWidgetHierarchy:
 
     def test_add_child_raises_error_on_self(self) -> None:
         """Attempt to add self as a child."""
-        root = widget.Widget()
+        root = widget.Widget(width=100, height=100)
 
         with pytest.raises(ValueError, match="own child"):
             root.add_child(root)
@@ -363,7 +377,7 @@ class TestWidgetHierarchy:
 
     def test_remove_child_successfully(self) -> None:
         """Set parent to None and remove from children list."""
-        root = widget.Widget()
+        root = widget.Widget(width=100, height=100)
         child = widget.Widget()
         root._children = [child]
         child._set_parent(root)
@@ -376,10 +390,26 @@ class TestWidgetHierarchy:
         assert child.parent is None
         assert len(child._children) == 0
 
+    def test_remove_child_measures_and_arranges(
+        self, mocker: pytest_mock.MockerFixture
+    ) -> None:
+        """Removing a child measures and arranges the parent."""
+        root = widget.Widget(width=100, height=100)
+        child = widget.Widget()
+        root._children = [child]
+        child._set_parent(root)
+        measure = mocker.patch.object(root, "measure")
+        arrange = mocker.patch.object(root, "arrange")
+
+        root.remove_child(child)
+
+        measure.assert_called_once_with()
+        arrange.assert_called_once_with()
+
     def test_remove_child_raises_error_on_not_a_child(self) -> None:
         """Attempt to remove a widget that is not a child."""
-        root1 = widget.Widget()
-        root2 = widget.Widget()
+        root1 = widget.Widget(width=100, height=100)
+        root2 = widget.Widget(width=100, height=100)
 
         with pytest.raises(ValueError, match="not a child"):
             root1.remove_child(root2)
@@ -782,7 +812,7 @@ class TestWidgetTransformCache:
         self, attribute: str, value: float, changes_transform: bool
     ) -> None:
         """Transform updates invalidate local and descendant global caches."""
-        root = widget.Widget()
+        root = widget.Widget(width=100, height=100)
         child = widget.Widget()
         root.add_child(child)
 
@@ -812,8 +842,8 @@ class TestWidgetTransformCache:
 
     def test_reparenting_invalidates_only_global_caches(self) -> None:
         """Reparenting changes descendant global but not local matrices."""
-        parent = widget.Widget()
-        new_parent = widget.Widget()
+        parent = widget.Widget(width=100, height=100)
+        new_parent = widget.Widget(width=100, height=100)
         child = widget.Widget()
         grandchild = widget.Widget()
         parent.add_child(child)
@@ -837,7 +867,7 @@ class TestWidgetTransformCache:
 
     def test_arrange_invalidates_only_when_position_changes(self) -> None:
         """Changed position invalidates matrices; size doesn't."""
-        root = widget.Widget()
+        root = widget.Widget(width=100, height=100)
         child = widget.Widget()
         root.add_child(child)
         root._desired_size = models.Size(100.0, 50.0)
@@ -939,15 +969,6 @@ class TestWidgetHitTest:
 
 class TestWidgetGestureDispatch:
     """Widget gesture dispatch."""
-
-    @staticmethod
-    def _widget_with_bounds(
-        x: float, y: float, width: float, height: float
-    ) -> widget.Widget:
-        target = widget.Widget()
-        target._layout_pos = models.Vector2D(x, y)
-        target._layout_size = models.Size(width, height)
-        return target
 
     def test_no_op_callback_is_registered(self) -> None:
         """NO OP gesture handling is registered."""
@@ -1146,9 +1167,9 @@ class TestWidgetGestureDispatch:
 
     def test_propagate_dispatches_to_topmost_consuming_child(self) -> None:
         """Children are checked front-to-back before the parent."""
-        root = self._widget_with_bounds(0, 0, 100, 100)
-        back = self._widget_with_bounds(10, 10, 50, 50)
-        front = self._widget_with_bounds(10, 10, 50, 50)
+        root = widget.Widget(width=100, height=100)
+        back = widget.Widget(x=10, y=10, width=50, height=50)
+        front = widget.Widget(x=10, y=10, width=50, height=50)
         calls: list[str] = []
 
         @gestures.on_gesture()
@@ -1181,8 +1202,8 @@ class TestWidgetGestureDispatch:
 
     def test_propagate_bubbles_when_child_does_not_consume(self) -> None:
         """A gesture not consumed by a child is offered to its parent."""
-        root = self._widget_with_bounds(0, 0, 100, 100)
-        child = self._widget_with_bounds(10, 10, 50, 50)
+        root = widget.Widget(width=100, height=100)
+        child = widget.Widget(x=10, y=10, width=50, height=50)
         calls: list[str] = []
 
         @gestures.on_gesture()
@@ -1207,7 +1228,7 @@ class TestWidgetGestureDispatch:
 
     def test_propagate_ignores_gestures_outside_widget(self) -> None:
         """A gesture outside the root's bounds is not dispatched."""
-        root = self._widget_with_bounds(0, 0, 100, 100)
+        root = widget.Widget(width=100, height=100)
         calls: list[models.Gesture] = []
 
         @gestures.on_gesture()
@@ -1223,8 +1244,8 @@ class TestWidgetGestureDispatch:
 
     def test_propagate_uses_multitouch_start_midpoint(self) -> None:
         """Multi-touch hit testing uses the midpoint of the start touches."""
-        root = self._widget_with_bounds(0, 0, 100, 100)
-        child = self._widget_with_bounds(25, 25, 10, 10)
+        root = widget.Widget(width=100, height=100)
+        child = widget.Widget(x=25, y=25, width=10, height=10)
         multi_touch = models.MultiTouchGesture(
             state=enums.MultiTouchState.PAN,
             first=utils.new_st_gesture(start=(20, 20, 0)),
@@ -1242,7 +1263,7 @@ class TestWidgetGestureDispatch:
 
     def test_propagate_rejects_unsupported_gesture_type(self) -> None:
         """Unsupported values produce a clear type error."""
-        root = self._widget_with_bounds(0, 0, 100, 100)
+        root = widget.Widget(width=100, height=100)
 
         with pytest.raises(TypeError, match="Expected a single-touch"):
             root.propagate_gesture(object())  # pyright: ignore[reportArgumentType]
