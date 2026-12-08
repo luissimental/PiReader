@@ -420,6 +420,26 @@ class TestWidgetHierarchy:
         assert root2.parent is None
         assert len(root2._children) == 0
 
+    def test_clear_children_removes_all_widgets(self) -> None:
+        """Clearing all children removes their parent."""
+        root = widget.Widget(width=100, height=100)
+        child1 = widget.Widget()
+        child2 = widget.Widget()
+        root._children = [child1, child2]
+        child1._set_parent(root)
+        child2._set_parent(root)
+
+        root.clear_children()
+
+        assert root.parent is None
+        assert len(root._children) == 0
+
+        assert child1.parent is None
+        assert len(child1._children) == 0
+
+        assert child2.parent is None
+        assert len(child2._children) == 0
+
 
 class TestWidgetMeasure:
     """Widget measure."""

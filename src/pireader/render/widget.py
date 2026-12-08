@@ -368,6 +368,14 @@ class Widget(mixins.InitReprMixin):
         self.measure()
         self.arrange()
 
+    def clear_children(self) -> None:
+        """Remove all children from this widget."""
+        for child in self._children:
+            child._set_parent(None)  # noqa: SLF001
+            child.invalidate_global_transform_cache()
+
+        self._children.clear()
+
     # --- Layout Pass: Measure ---
     def measure(
         self,
