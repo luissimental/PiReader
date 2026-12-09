@@ -1,4 +1,5 @@
 from typing import TYPE_CHECKING
+from unittest import mock
 
 import pytest
 
@@ -44,6 +45,29 @@ class TestWidgetProperties:
 
         assert root.children is not children
         assert root.children == children
+
+    def test_render_order_property_returns_copy(self) -> None:
+        """Render order property returns a copy list."""
+        render_order = [widget.Widget(), widget.Widget(), widget.Widget()]
+        root = widget.Widget()
+        root._render_order = render_order
+
+        assert root.render_order is not render_order
+        assert root.render_order == render_order
+
+    def test_z_index_property_returns_value(self) -> None:
+        """Z index property returns value."""
+        root = widget.Widget()
+        root._z_index = 10
+
+        assert root.z_index == 10
+
+    def test_z_index_property_sets_value(self) -> None:
+        """Z index property sets value."""
+        root = widget.Widget()
+
+        root.z_index = 10
+        assert root._z_index == 10
 
     def test_init_x_property_returns_value(self) -> None:
         """Init x property returns value."""
@@ -326,10 +350,13 @@ class TestWidgetHierarchy:
 
         assert root.parent is None
         assert len(root._children) == 1
+        assert len(root._render_order) == 1
 
         assert child in root._children
+        assert child in root._render_order
         assert child.parent is root
         assert len(child._children) == 0
+        assert len(child._render_order) == 0
 
     def test_add_child_measures_and_arranges(
         self, mocker: pytest_mock.MockerFixture
@@ -351,19 +378,24 @@ class TestWidgetHierarchy:
         root2 = widget.Widget(width=100, height=100)
         child = widget.Widget()
         root1._children = [child]
+        root1._render_order = [child]
         child._set_parent(root1)
 
         root2.add_child(child)
 
         assert root1.parent is None
         assert len(root1._children) == 0
+        assert len(root1._render_order) == 0
 
         assert root2.parent is None
         assert len(root2._children) == 1
+        assert len(root2._render_order) == 1
 
         assert child in root2._children
+        assert child in root2._render_order
         assert child.parent is root2
         assert len(child._children) == 0
+        assert len(child._render_order) == 0
 
     def test_add_child_raises_error_on_self(self) -> None:
         """Attempt to add self as a child."""
@@ -374,21 +406,25 @@ class TestWidgetHierarchy:
 
         assert root.parent is None
         assert len(root._children) == 0
+        assert len(root._render_order) == 0
 
     def test_remove_child_successfully(self) -> None:
         """Set parent to None and remove from children list."""
         root = widget.Widget(width=100, height=100)
         child = widget.Widget()
         root._children = [child]
+        root._render_order = [child]
         child._set_parent(root)
 
         root.remove_child(child)
 
         assert root.parent is None
         assert len(root._children) == 0
+        assert len(root._render_order) == 0
 
         assert child.parent is None
         assert len(child._children) == 0
+        assert len(child._render_order) == 0
 
     def test_remove_child_measures_and_arranges(
         self, mocker: pytest_mock.MockerFixture
@@ -397,6 +433,7 @@ class TestWidgetHierarchy:
         root = widget.Widget(width=100, height=100)
         child = widget.Widget()
         root._children = [child]
+        root._render_order = [child]
         child._set_parent(root)
         measure = mocker.patch.object(root, "measure")
         arrange = mocker.patch.object(root, "arrange")
@@ -416,9 +453,11 @@ class TestWidgetHierarchy:
 
         assert root1.parent is None
         assert len(root1._children) == 0
+        assert len(root1._render_order) == 0
 
         assert root2.parent is None
         assert len(root2._children) == 0
+        assert len(root2._render_order) == 0
 
     def test_clear_children_removes_all_widgets(self) -> None:
         """Clearing all children removes their parent."""
@@ -433,12 +472,105 @@ class TestWidgetHierarchy:
 
         assert root.parent is None
         assert len(root._children) == 0
+        assert len(root._render_order) == 0
 
         assert child1.parent is None
         assert len(child1._children) == 0
+        assert len(child1._render_order) == 0
 
         assert child2.parent is None
         assert len(child2._children) == 0
+        assert len(child2._render_order) == 0
+
+    def test_clear_children_measures_and_arranges(
+        self, mocker: pytest_mock.MockerFixture
+    ) -> None:
+        """Removing a child measures and arranges the parent."""
+        root = widget.Widget(width=100, height=100)
+        child = widget.Widget()
+        root._children = [child]
+        root._render_order = [child]
+        child._set_parent(root)
+        measure = mocker.patch.object(root, "measure")
+        arrange = mocker.patch.object(root, "arrange")
+
+        root.clear_children()
+
+        measure.assert_called_once_with()
+        arrange.assert_called_once_with()
+
+    def test_bring_to_front_moves_to_end(self) -> None:
+        """Bringing to front moves to end of parent render order."""
+        root = widget.Widget()
+        child1 = widget.Widget()
+        child2 = widget.Widget()
+        root._children = [child1, child2]
+        root._render_order = [child1, child2]
+        child1._set_parent(root)
+        child2._set_parent(root)
+
+        child1.bring_to_front()
+        assert root._render_order == [child2, child1]
+
+        child1.bring_to_front()
+        assert root._render_order == [child2, child1]
+
+    def test_bring_to_front_skips_on_no_parent(self) -> None:
+        """Bringing to front is skipped when widget has no parent."""
+        root = widget.Widget()
+        child1 = widget.Widget()
+        child2 = widget.Widget()
+        root._children = [child1, child2]
+        root._render_order = [child1, child2]
+        child1._set_parent(root)
+        child2._set_parent(root)
+
+        root.bring_to_front()
+        assert root._render_order == [child1, child2]
+
+    def test_send_to_back_moves_to_beginning(self) -> None:
+        """Sending to back moves to beginning of parent render order."""
+        root = widget.Widget()
+        child1 = widget.Widget()
+        child2 = widget.Widget()
+        root._children = [child2, child1]
+        root._render_order = [child2, child1]
+        child1._set_parent(root)
+        child2._set_parent(root)
+
+        child1.send_to_back()
+        assert root._render_order == [child1, child2]
+
+        child1.send_to_back()
+        assert root._render_order == [child1, child2]
+
+    def test_send_to_back_skips_on_no_parent(self) -> None:
+        """Sending to back is skipped when widget has no parent."""
+        root = widget.Widget()
+        child1 = widget.Widget()
+        child2 = widget.Widget()
+        root._children = [child2, child1]
+        root._render_order = [child2, child1]
+        child1._set_parent(root)
+        child2._set_parent(root)
+
+        root.send_to_back()
+        assert root._render_order == [child2, child1]
+
+    def test_z_order_returns_sorted_render_order(self) -> None:
+        """Z order returns a sorted render_order by z-index."""
+        child1 = widget.Widget()
+        child2 = widget.Widget()
+        child3 = widget.Widget()
+        child1._z_index = 1
+        child2._z_index = 1
+        child3._z_index = 0
+        render_order = [child1, child2, child3]
+        root = widget.Widget()
+        root._render_order = render_order
+
+        assert root.get_z_order() is not render_order
+        assert root.get_z_order() == [child3, child1, child2]
 
 
 class TestWidgetMeasure:
@@ -694,12 +826,39 @@ class TestWidgetRenderGlobal:
         root = widget.Widget()
         child = widget.Widget()
         root._children = [child]
+        root._render_order = [child]
         child._set_parent(root)
         spy_render_child = mocker.spy(child, "render_global")
 
         root.render_global(mock_screen)
 
         spy_render_child.assert_called_once_with(mock_screen)
+
+    def test_render_global_draws_z_order(
+        self, mocker: pytest_mock.MockerFixture
+    ) -> None:
+        """Render global draws z-ordered children."""
+        mock_screen = mocker.Mock()
+        root = widget.Widget()
+        child1 = widget.Widget()
+        child2 = widget.Widget()
+        child3 = widget.Widget()
+        root._children = [child1, child2, child3]
+        root._render_order = [child2, child1, child3]
+        child1._set_parent(root)
+        child2._set_parent(root)
+        child3._set_parent(root)
+        spy_render_global = mocker.spy(widget.Widget, "render_global")
+
+        root.render_global(mock_screen)
+
+        calls = [
+            mock.call(root, mock_screen),
+            mock.call(child2, mock_screen),
+            mock.call(child1, mock_screen),
+            mock.call(child3, mock_screen),
+        ]
+        spy_render_global.assert_has_calls(calls)
 
 
 class TestWidgetGetLocalTransform:
@@ -792,6 +951,133 @@ class TestWidgetGetGlobalTransform:
         mat = child.get_global_transform()
 
         assert mat.data == pytest.approx([1.5, 0, 14.5, 0, 1, 24])
+
+
+class TestWidgetRenderCache:
+    """Widget cached render invalidation."""
+
+    def test_z_order_is_computed_lazily_and_cached(self) -> None:
+        """The z-order is only created when requested, then reused."""
+        root = widget.Widget()
+        assert root._z_order is None
+
+        z_order = root.get_z_order()
+
+        assert root._z_order is z_order
+        assert root.get_z_order() is z_order
+
+    @pytest.mark.parametrize(
+        ("attribute", "value", "changes_render"),
+        [("z_index", 1, True), ("z_index", 0, False)],
+    )
+    def test_render_properties_invalidate_expected_caches(
+        self, attribute: str, value: int, changes_render: bool
+    ) -> None:
+        """Z-index updates invalidate z-order cache."""
+        root = widget.Widget(width=100, height=100)
+        child = widget.Widget()
+        root.add_child(child)
+
+        root_order = root.get_z_order()
+        child_order = child.get_z_order()
+
+        setattr(child, attribute, value)
+
+        if changes_render:
+            assert root._z_order is None
+            assert child._z_order is child_order
+        else:
+            assert root._z_order is root_order
+            assert child._z_order is child_order
+
+    def test_adding_child_invalidates_parent_render_cache(self) -> None:
+        """Adding child changes parent render but not ancestors."""
+        parent = widget.Widget(width=100, height=100)
+        child = widget.Widget()
+        grandchild = widget.Widget()
+        parent.add_child(child)
+
+        parent_order = parent.get_z_order()
+        child.get_z_order()
+        grandchild_order = grandchild.get_z_order()
+
+        child.add_child(grandchild)
+
+        assert parent._z_order is parent_order
+        assert child._z_order is None
+        assert grandchild._z_order is grandchild_order
+
+    def test_removing_child_invalidates_parent_render_cache(self) -> None:
+        """Removing child changes parent render but not ancestors."""
+        parent = widget.Widget(width=100, height=100)
+        child = widget.Widget()
+        grandchild = widget.Widget()
+        parent.add_child(child)
+        child.add_child(grandchild)
+
+        parent_order = parent.get_z_order()
+        child.get_z_order()
+        grandchild_order = grandchild.get_z_order()
+
+        child.remove_child(grandchild)
+
+        assert parent._z_order is parent_order
+        assert child._z_order is None
+        assert grandchild._z_order is grandchild_order
+
+    def test_clear_children_invalidates_parent_render_cache(self) -> None:
+        """Clearing children changes parent render but not ancestors."""
+        parent = widget.Widget(width=100, height=100)
+        child = widget.Widget()
+        grandchild = widget.Widget()
+        parent.add_child(child)
+        child.add_child(grandchild)
+
+        parent_order = parent.get_z_order()
+        child.get_z_order()
+        grandchild_order = grandchild.get_z_order()
+
+        child.clear_children()
+
+        assert parent._z_order is parent_order
+        assert child._z_order is None
+        assert grandchild._z_order is grandchild_order
+
+    def test_bring_to_front_invalidates_parent_render_cache(self) -> None:
+        """Bring to front changes parent render."""
+        parent = widget.Widget(width=100, height=100)
+        child1 = widget.Widget()
+        child2 = widget.Widget()
+        parent.add_child(child1)
+        parent.add_child(child2)
+
+        parent.get_z_order()
+        child1_order = child1.get_z_order()
+        child2_order = child2.get_z_order()
+
+        child1.bring_to_front()
+
+        assert parent._z_order is None
+        assert child1._z_order is child1_order
+        assert child2._z_order is child2_order
+
+    def test_send_to_back_invalidates_parent_render_cache(self) -> None:
+        """Send to back changes parent render."""
+        parent = widget.Widget(width=100, height=100)
+        child1 = widget.Widget()
+        child2 = widget.Widget()
+        parent.add_child(child1)
+        parent.add_child(child2)
+
+        parent.get_z_order()
+        child1_order = child1.get_z_order()
+        child2_order = child2.get_z_order()
+
+        child2.send_to_back()
+
+        assert parent._z_order is None
+        assert child1._z_order is child1_order
+        assert child2._z_order is child2_order
 
 
 class TestWidgetTransformCache:
@@ -1184,6 +1470,31 @@ class TestWidgetGestureDispatch:
         no_op_mt = utils.new_mt_gesture(state=enums.MultiTouchState.NO_OP)
         assert target.dispatch_gesture(no_op_st) is True
         assert target.dispatch_gesture(no_op_mt) is True
+
+    def test_propagate_dispatches_in_reversed_z_order(
+        self, mocker: pytest_mock.MockerFixture
+    ) -> None:
+        """Children are propagated in reversed z-index order."""
+        root = widget.Widget(width=100, height=100)
+        child1 = widget.Widget(width=100, height=100)
+        child2 = widget.Widget(width=100, height=100)
+        child3 = widget.Widget(width=100, height=100)
+        root.add_child(child1)
+        root.add_child(child2)
+        root.add_child(child3)
+        root._render_order = [child2, child1, child3]
+        spy_propagate = mocker.spy(widget.Widget, "propagate_gesture")
+
+        gesture = utils.new_st_gesture(start=(20, 20, 0))
+        root.propagate_gesture(gesture)
+
+        calls = [
+            mock.call(root, gesture),
+            mock.call(child3, gesture),
+            mock.call(child1, gesture),
+            mock.call(child2, gesture),
+        ]
+        spy_propagate.assert_has_calls(calls)
 
     def test_propagate_dispatches_to_topmost_consuming_child(self) -> None:
         """Children are checked front-to-back before the parent."""
