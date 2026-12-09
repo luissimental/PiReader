@@ -341,6 +341,29 @@ class TestWidgetProperties:
 class TestWidgetHierarchy:
     """Widget Hierarchy."""
 
+    def test_is_ancestor_of_returns_bool(self) -> None:
+        """Widget is or is not an ancestor of another."""
+        root = widget.Widget(width=100, height=100)
+        child = widget.Widget()
+        grandchild = widget.Widget()
+        root._children = [child]
+        root._render_order = [child]
+        child._children = [grandchild]
+        child._render_order = [grandchild]
+        child._set_parent(root)
+        grandchild._set_parent(child)
+
+        assert root.is_ancestor_of(child)
+        assert root.is_ancestor_of(grandchild)
+        assert child.is_ancestor_of(grandchild)
+
+        assert not root.is_ancestor_of(root)
+        assert not child.is_ancestor_of(child)
+        assert not child.is_ancestor_of(root)
+        assert not grandchild.is_ancestor_of(grandchild)
+        assert not grandchild.is_ancestor_of(child)
+        assert not grandchild.is_ancestor_of(root)
+
     def test_add_child_sets_parent(self) -> None:
         """Adding a child sets its parent."""
         root = widget.Widget(width=100, height=100)
@@ -397,16 +420,57 @@ class TestWidgetHierarchy:
         assert len(child._children) == 0
         assert len(child._render_order) == 0
 
+    def test_add_child_skips_when_parent_is_self(self) -> None:
+        """Adding a child whose parent is self is skipped."""
+        root = widget.Widget(width=100, height=100)
+        child = widget.Widget()
+        root._children = [child]
+        root._render_order = [child]
+        child._set_parent(root)
+
+        root.add_child(child)
+
+        assert root.parent is None
+        assert len(root._children) == 1
+        assert len(root._render_order) == 1
+
+        assert child in root._children
+        assert child in root._render_order
+        assert child.parent is root
+        assert len(child._children) == 0
+        assert len(child._render_order) == 0
+
     def test_add_child_raises_error_on_self(self) -> None:
         """Attempt to add self as a child."""
         root = widget.Widget(width=100, height=100)
 
-        with pytest.raises(ValueError, match="own child"):
+        with pytest.raises(ValueError, match="Cannot add widget"):
             root.add_child(root)
 
         assert root.parent is None
         assert len(root._children) == 0
         assert len(root._render_order) == 0
+
+    def test_add_child_raises_error_on_is_ancestor(self) -> None:
+        """Attempt to add child that results in circular tree."""
+        root = widget.Widget(width=100, height=100)
+        child = widget.Widget()
+        root._children = [child]
+        root._render_order = [child]
+        child._set_parent(root)
+
+        with pytest.raises(ValueError, match="Cannot add ancestor"):
+            child.add_child(root)
+
+        assert root.parent is None
+        assert len(root._children) == 1
+        assert len(root._render_order) == 1
+
+        assert child in root._children
+        assert child in root._render_order
+        assert child.parent is root
+        assert len(child._children) == 0
+        assert len(child._render_order) == 0
 
     def test_remove_child_successfully(self) -> None:
         """Set parent to None and remove from children list."""

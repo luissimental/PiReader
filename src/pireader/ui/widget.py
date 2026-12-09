@@ -363,11 +363,25 @@ class Widget(mixins.InitReprMixin):
         """Set this widget's parent."""
         self._parent_ref = None if value is None else weakref.ref(value)
 
+    def is_ancestor_of(self, target: Widget) -> bool:
+        """Determine if this widget is an ancestor of target."""
+        current = target.parent
+        while current is not None:
+            if current is self:
+                return True
+            current = current.parent
+        return False
+
     def add_child(self, child: Widget) -> None:
         """Add a child to this widget and reparent if needed."""
         if child is self:
-            msg = f"A widget cannot be its own child: {child}"
+            msg = f"Cannot add widget {child} as a child of itself"
             raise ValueError(msg)
+        if child.is_ancestor_of(self):
+            msg = f"Cannot add ancestor {child} as a child of {self}"
+            raise ValueError(msg)
+        if child.parent is self:
+            return
 
         if child.parent is not None:
             child.parent.remove_child(child)
