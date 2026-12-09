@@ -5,8 +5,8 @@ import weakref
 from dataclasses import KW_ONLY, InitVar, dataclass, field  # noqa: important[import-modules-not-symbols]
 from typing import TYPE_CHECKING
 
-from pireader.common import enums, mixins, models
-from pireader.render import matrix, paint
+from pireader.common import enums, matrix, mixins, models
+from pireader.render import paint
 lazy from pireader.touch_input import gestures
 
 if TYPE_CHECKING:

@@ -6,8 +6,7 @@ from typing import TYPE_CHECKING, Any
 from PIL import Image, ImageDraw
 
 if TYPE_CHECKING:
-    from pireader.common import models
-    from pireader.render import matrix
+    from pireader.common import matrix, models
 
 type AcceptsImage = Callable[[Image.Image], Any]
 

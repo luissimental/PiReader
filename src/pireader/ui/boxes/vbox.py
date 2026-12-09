@@ -4,7 +4,7 @@ import dataclasses
 from typing import override
 
 from pireader.common import models
-from pireader.render import widget
+from pireader.ui import widget
 
 
 @dataclasses.dataclass(repr=False, slots=True, weakref_slot=True, eq=False)

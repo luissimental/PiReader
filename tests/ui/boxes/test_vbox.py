@@ -1,6 +1,6 @@
 import pytest
 
-from pireader.render import widget
+from pireader.ui import widget
 from pireader.ui.boxes import vbox
 
 

@@ -1,8 +1,8 @@
 from typing import Literal
 
 from pireader.common import enums, models
-from pireader.render import widget
 from pireader.touch_input import gestures, router
+from pireader.ui import widget
 
 SingleTouch = enums.SingleTouchState
 MultiTouch = enums.MultiTouchState

@@ -10,7 +10,7 @@ from pireader.touch_input import engine, resolver, router
 
 if TYPE_CHECKING:
     from pireader.hardware import hal
-    from pireader.render import widget
+    from pireader.ui import widget
 
 
 class TouchHandler:

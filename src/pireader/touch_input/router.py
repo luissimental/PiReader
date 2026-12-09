@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Literal
 from pireader.common import enums, models
 
 if TYPE_CHECKING:
-    from pireader.render import widget
+    from pireader.ui import widget
 
 _DOWN_STATES = frozenset(
     {enums.SingleTouchState.DOWN, enums.MultiTouchState.POINTER_DOWN}

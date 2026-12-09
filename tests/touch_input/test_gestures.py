@@ -5,8 +5,8 @@ from typing import TYPE_CHECKING, Literal
 import pytest
 
 from pireader.common import enums, models
-from pireader.render import widget
 from pireader.touch_input import gestures
+from pireader.ui import widget
 from tests import utils
 
 if TYPE_CHECKING:

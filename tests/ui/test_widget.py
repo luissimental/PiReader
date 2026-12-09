@@ -4,8 +4,8 @@ from unittest import mock
 import pytest
 
 from pireader.common import enums, models
-from pireader.render import widget
 from pireader.touch_input import gestures
+from pireader.ui import widget
 from tests import utils
 
 if TYPE_CHECKING:
@@ -17,7 +17,7 @@ AUTO = widget.AUTO
 @pytest.fixture
 def mock_paint(mocker: pytest_mock.MockerFixture) -> pytest_mock.MockType:
     """Mock paint module."""
-    return mocker.patch("pireader.render.widget.paint")
+    return mocker.patch("pireader.ui.widget.paint")
 
 
 class TestWidgetProperties:

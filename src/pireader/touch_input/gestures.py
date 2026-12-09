@@ -19,7 +19,7 @@ from typing import (
 )
 
 from pireader.common import models
-lazy from pireader.render import widget
+lazy from pireader.ui import widget
 
 if TYPE_CHECKING:
     from collections.abc import Callable
