@@ -116,6 +116,10 @@ class Widget(mixins.InitReprMixin):
     _layout_pos: Vector2D = field(init=False, default_factory=Vector2D)
     _layout_size: Size = field(init=False, default_factory=Size)
 
+    # --- Paint Pass Input Fields ---
+    _style: WidgetStyle | None = field(init=False, default=None)
+    _layout: paint.AcceptsImage | None = field(init=False, default=None)
+
     # --- Composite Pass Input Fields ---
     _offset: Vector2D = field(init=False, default_factory=Vector2D)
     _pivot: Vector2D = field(init=False, default_factory=Vector2D)
@@ -126,10 +130,6 @@ class Widget(mixins.InitReprMixin):
     _local_matrix: AffineMatrix | None = field(init=False, default=None)
     _global_matrix: AffineMatrix | None = field(init=False, default=None)
     _global_inv_matrix: AffineMatrix | None = field(init=False, default=None)
-
-    # --- Paint Pass Input Fields ---
-    _style: WidgetStyle | None = field(init=False, default=None)
-    _layout: paint.AcceptsImage | None = field(init=False, default=None)
 
     # --- Gesture Dispatch Registry ---
     _handlers: dict[HandlerKey, Handler] = field(init=False)
@@ -629,23 +629,6 @@ class Widget(mixins.InitReprMixin):
             self._global_inv_matrix = self.get_global_transform().inverse()
         return self._global_inv_matrix
 
-    # --- Cache Invalidation ---
-    def invalidate_render_cache(self) -> None:
-        """Invalidate this widget's cached render state."""
-        self._z_order = None
-
-    def invalidate_transform_cache(self) -> None:
-        """Invalidate this widget's local and subtree global matrices."""
-        self._local_matrix = None
-        self.invalidate_global_transform_cache()
-
-    def invalidate_global_transform_cache(self) -> None:
-        """Invalidate global matrices and inverses for this subtree."""
-        self._global_matrix = None
-        self._global_inv_matrix = None
-        for child in self._children:
-            child.invalidate_global_transform_cache()
-
     # --- Gesture Dispatch Methods ---
     def _connect_no_op_callback(self) -> None:
         """Register a callback that consumes NO OP gestures for hit-testing."""
@@ -766,6 +749,23 @@ class Widget(mixins.InitReprMixin):
             return self
 
         return None
+
+    # --- Cache Invalidation ---
+    def invalidate_render_cache(self) -> None:
+        """Invalidate this widget's cached render state."""
+        self._z_order = None
+
+    def invalidate_transform_cache(self) -> None:
+        """Invalidate this widget's local and subtree global matrices."""
+        self._local_matrix = None
+        self.invalidate_global_transform_cache()
+
+    def invalidate_global_transform_cache(self) -> None:
+        """Invalidate global matrices and inverses for this subtree."""
+        self._global_matrix = None
+        self._global_inv_matrix = None
+        for child in self._children:
+            child.invalidate_global_transform_cache()
 
     # --- Miscellaneous ---
     def local_to_screen(self, local_x: float, local_y: float) -> Vector2D:

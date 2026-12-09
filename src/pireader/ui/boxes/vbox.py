@@ -48,10 +48,10 @@ class VBox(widget.Widget):
         total_height = 0
         auto_count = 0
         for child in self._children:
-            if isinstance(child.init_height, (int, float)):
-                total_height += child.init_height
-            else:
+            if child.init_height is widget.AUTO:
                 auto_count += 1
+            else:
+                total_height += child.init_height
 
         # Calculate the max height a widget with auto height can have
         num = len(self._children)
