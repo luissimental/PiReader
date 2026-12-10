@@ -3,14 +3,10 @@
 import math
 import weakref
 from dataclasses import KW_ONLY, InitVar, dataclass, field  # noqa: important[import-modules-not-symbols]
-from typing import TYPE_CHECKING
 
 from pireader.common import enums, matrix, mixins, models
 from pireader.render import paint
 lazy from pireader.touch_input import gestures
-
-if TYPE_CHECKING:
-    from PIL import Image
 
 type Handler = gestures.Handler
 type HandlerKey = gestures.HandlerKey
@@ -113,7 +109,7 @@ class Widget(mixins.InitReprMixin):
 
     # --- Paint Pass Input Fields ---
     _style: WidgetStyle | None = field(init=False, default=None)
-    _layout: paint.AcceptsImage | None = field(init=False, default=None)
+    _layout: paint.AcceptsScreen | None = field(init=False, default=None)
     _z_index: int = field(init=False, default=0)
     _render_order: list[Widget] = field(init=False, default_factory=list)
 
@@ -220,12 +216,12 @@ class Widget(mixins.InitReprMixin):
         self._style = value
 
     @property
-    def layout(self) -> paint.AcceptsImage | None:
+    def layout(self) -> paint.AcceptsScreen | None:
         """The layout of the widget."""
         return self._layout
 
     @layout.setter
-    def layout(self, value: paint.AcceptsImage | None) -> None:
+    def layout(self, value: paint.AcceptsScreen | None) -> None:
         self._layout = value
 
     @property
@@ -559,7 +555,7 @@ class Widget(mixins.InitReprMixin):
         self._z_order = order
         return order
 
-    def render_local(self) -> Image.Image | None:
+    def render_local(self) -> paint.Screen | None:
         """Render this widget's style and layout onto an image."""
         width = int(self._layout_size.width)
         height = int(self._layout_size.height)
@@ -574,7 +570,7 @@ class Widget(mixins.InitReprMixin):
         )
 
     def render_global(
-        self, screen: Image.Image, *, reset_screen: bool = False
+        self, screen: paint.Screen, *, reset_screen: bool = False
     ) -> None:
         """Render this widget and its descendants onto the screen."""
         if reset_screen is True:

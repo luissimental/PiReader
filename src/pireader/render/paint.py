@@ -8,27 +8,28 @@ from PIL import Image, ImageDraw
 if TYPE_CHECKING:
     from pireader.common import matrix, models
 
-type AcceptsImage = Callable[[Image.Image], Any]
+type Screen = Image.Image
+type AcceptsScreen = Callable[[Image.Image], Any]
 
 
 # --- Screen Functions ---
-def new_screen(size: tuple[int, int]) -> Image.Image:
+def new_screen(size: tuple[int, int]) -> Screen:
     """Return a new screen image."""
     return Image.new("LA", size, (255, 255))
 
 
-def reset_screen(screen: Image.Image) -> None:
+def reset_screen(screen: Screen) -> None:
     """Wipe the screen image."""
     screen.paste((255, 255), (0, 0, screen.width, screen.height))
 
 
-def show_screen(screen: Image.Image) -> None:
+def show_screen(screen: Screen) -> None:
     """Show the screen image."""
     screen.convert("L").show()
 
 
 def draw_screen(
-    transform: matrix.AffineMatrix, layer: Image.Image, screen: Image.Image
+    transform: matrix.AffineMatrix, layer: Screen, screen: Screen
 ) -> None:
     """Transform the layer and paste it on the screen."""
     transformed_layer = layer.transform(
@@ -44,8 +45,8 @@ def draw_screen(
 def get_widget_image(
     size: tuple[int, int],
     style: models.WidgetStyle | None,
-    layout: AcceptsImage | None,
-) -> Image.Image:
+    layout: AcceptsScreen | None,
+) -> Screen:
     """Return an image with the widget's style and layout."""
     if style is None:
         img = Image.new("LA", size)
@@ -66,7 +67,7 @@ def get_widget_image(
 
 # --- Paint Pass Layout Drawing Functions ---
 def rectangle(
-    img: Image.Image,
+    img: Screen,
     start_pos: tuple[int, int],
     size: tuple[int, int],
     /,
