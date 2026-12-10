@@ -420,25 +420,23 @@ class TestWidgetHierarchy:
         assert len(child._children) == 0
         assert len(child._render_order) == 0
 
-    def test_add_child_skips_when_parent_is_self(self) -> None:
-        """Adding a child whose parent is self is skipped."""
+    def test_add_child_when_parent_is_self(self) -> None:
+        """Adding a child whose parent is self moves to end of children."""
         root = widget.Widget(width=100, height=100)
-        child = widget.Widget()
-        root._children = [child]
-        root._render_order = [child]
-        child._set_parent(root)
+        child1 = widget.Widget()
+        child2 = widget.Widget()
+        root._children = [child1, child2]
+        root._render_order = [child1, child2]
+        child1._set_parent(root)
+        child2._set_parent(root)
 
-        root.add_child(child)
+        root.add_child(child1)
 
         assert root.parent is None
-        assert len(root._children) == 1
-        assert len(root._render_order) == 1
-
-        assert child in root._children
-        assert child in root._render_order
-        assert child.parent is root
-        assert len(child._children) == 0
-        assert len(child._render_order) == 0
+        assert child1.parent is root
+        assert child2.parent is root
+        assert root._children == [child2, child1]
+        assert root._render_order == [child1, child2]
 
     def test_add_child_raises_error_on_self(self) -> None:
         """Attempt to add self as a child."""
@@ -471,6 +469,144 @@ class TestWidgetHierarchy:
         assert child.parent is root
         assert len(child._children) == 0
         assert len(child._render_order) == 0
+
+    def test_insert_child_inserts_at_index(self) -> None:
+        """Insert child inserts child at index and appends to render order."""
+        root = widget.Widget(width=100, height=100)
+        child1 = widget.Widget()
+        child2 = widget.Widget()
+        root._children = [child1, child2]
+        root._render_order = [child1, child2]
+        child1._set_parent(root)
+        child2._set_parent(root)
+
+        new_child = widget.Widget()
+        root.insert_child(1, new_child)
+
+        assert root._children == [child1, new_child, child2]
+        assert root._render_order == [child1, child2, new_child]
+
+    def test_move_child_reorders_child_at_index(self) -> None:
+        """Move child reorders child at index and preserves render order."""
+        root = widget.Widget(width=100, height=100)
+        child1 = widget.Widget()
+        child2 = widget.Widget()
+        child3 = widget.Widget()
+        root._children = [child1, child2, child3]
+        root._render_order = [child3, child1, child2]
+        child1._set_parent(root)
+        child2._set_parent(root)
+        child3._set_parent(root)
+
+        root.move_child(1, child3)
+
+        assert root._children == [child1, child3, child2]
+        assert root._render_order == [child3, child1, child2]
+
+    def test_move_child_at_index_negative_one(self) -> None:
+        """Move child at index -1 moves to end of children."""
+        root = widget.Widget(width=100, height=100)
+        child1 = widget.Widget()
+        child2 = widget.Widget()
+        child3 = widget.Widget()
+        root._children = [child1, child2, child3]
+        root._render_order = [child3, child1, child2]
+        child1._set_parent(root)
+        child2._set_parent(root)
+        child3._set_parent(root)
+
+        root.move_child(-1, child1)
+
+        assert root._children == [child2, child3, child1]
+        assert root._render_order == [child3, child1, child2]
+
+    def test_move_child_clamps_large_negative_index(self) -> None:
+        """Move child at large negative index clamps at zero."""
+        root = widget.Widget(width=100, height=100)
+        child1 = widget.Widget()
+        child2 = widget.Widget()
+        child3 = widget.Widget()
+        root._children = [child1, child2, child3]
+        root._render_order = [child3, child1, child2]
+        child1._set_parent(root)
+        child2._set_parent(root)
+        child3._set_parent(root)
+
+        root.move_child(-999, child3)
+
+        assert root._children == [child3, child1, child2]
+        assert root._render_order == [child3, child1, child2]
+
+    def test_move_child_clamps_large_positive_index(self) -> None:
+        """Move child at large positive index clamps at len(children) - 1."""
+        root = widget.Widget(width=100, height=100)
+        child1 = widget.Widget()
+        child2 = widget.Widget()
+        child3 = widget.Widget()
+        root._children = [child1, child2, child3]
+        root._render_order = [child3, child1, child2]
+        child1._set_parent(root)
+        child2._set_parent(root)
+        child3._set_parent(root)
+
+        root.move_child(999, child1)
+
+        assert root._children == [child2, child3, child1]
+        assert root._render_order == [child3, child1, child2]
+
+    def test_move_child_measures_and_arranges(
+        self, mocker: pytest_mock.MockerFixture
+    ) -> None:
+        """Moving a child measures and arranges the parent."""
+        root = widget.Widget(width=100, height=100)
+        child1 = widget.Widget()
+        child2 = widget.Widget()
+        root._children = [child1, child2]
+        root._render_order = [child1, child2]
+        child1._set_parent(root)
+        child2._set_parent(root)
+        measure = mocker.patch.object(root, "measure")
+        arrange = mocker.patch.object(root, "arrange")
+
+        root.move_child(-1, child1)
+
+        measure.assert_called_once_with()
+        arrange.assert_called_once_with()
+
+    def test_move_child_skips_measure_and_arrange(
+        self, mocker: pytest_mock.MockerFixture
+    ) -> None:
+        """Moving a child skips measure and arrange when not moved."""
+        root = widget.Widget(width=100, height=100)
+        child1 = widget.Widget()
+        child2 = widget.Widget()
+        root._children = [child1, child2]
+        root._render_order = [child1, child2]
+        child1._set_parent(root)
+        child2._set_parent(root)
+        measure = mocker.patch.object(root, "measure")
+        arrange = mocker.patch.object(root, "arrange")
+
+        root.move_child(0, child1)
+
+        measure.assert_not_called()
+        arrange.assert_not_called()
+
+    def test_move_child_raises_error_on_not_a_child(self) -> None:
+        """Attempt to move a widget that is not a child."""
+        root1 = widget.Widget(width=100, height=100)
+        root2 = widget.Widget(width=100, height=100)
+
+        with pytest.raises(ValueError, match="not a child"):
+            root1.move_child(0, root2)
+
+        assert root1.parent is None
+        assert len(root1._children) == 0
+        assert len(root1._render_order) == 0
+
+        assert root2.parent is None
+        assert len(root2._children) == 0
+        assert len(root2._render_order) == 0
 
     def test_remove_child_successfully(self) -> None:
         """Set parent to None and remove from children list."""

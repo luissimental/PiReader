@@ -373,7 +373,11 @@ class Widget(mixins.InitReprMixin):
         return False
 
     def add_child(self, child: Widget) -> None:
-        """Add a child to this widget and reparent if needed."""
+        """Append a new or re-parented child to the end of children."""
+        self.insert_child(len(self._children), child)
+
+    def insert_child(self, index: int, child: Widget) -> None:
+        """Insert a new or re-parented child at index."""
         if child is self:
             msg = f"Cannot add widget {child} as a child of itself"
             raise ValueError(msg)
@@ -381,6 +385,7 @@ class Widget(mixins.InitReprMixin):
             msg = f"Cannot add ancestor {child} as a child of {self}"
             raise ValueError(msg)
         if child.parent is self:
+            self.move_child(index, child)
             return
 
         if child.parent is not None:
@@ -389,15 +394,34 @@ class Widget(mixins.InitReprMixin):
         child._set_parent(self)
         child.invalidate_global_transform_cache()
 
-        self._children.append(child)
+        self._children.insert(index, child)
         self._render_order.append(child)
         self.invalidate_render_cache()
         self.measure()
         self.arrange()
 
+    def move_child(self, index: int, child: Widget) -> None:
+        """Reorder a child's layout slot at index."""
+        if child.parent is not self:
+            msg = f"{child} is not a child of {self}"
+            raise ValueError(msg)
+
+        # Clamp index to behave like list.insert()
+        if index < 0:
+            target_index = max(0, len(self._children) + index)
+        else:
+            target_index = min(index, len(self._children) - 1)
+
+        old_index = self._children.index(child)
+        if old_index != target_index:
+            self._children.pop(old_index)
+            self._children.insert(target_index, child)
+            self.measure()
+            self.arrange()
+
     def remove_child(self, child: Widget) -> None:
         """Remove a child from this widget."""
-        if child not in self._children:
+        if child.parent is not self:
             msg = f"{child} is not a child of {self}"
             raise ValueError(msg)
 
