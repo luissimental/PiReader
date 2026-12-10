@@ -98,11 +98,6 @@ class Widget(mixins.InitReprMixin):
     # --- Widget Hierarchy Input Fields ---
     _parent_ref: weakref.ReferenceType[Widget] | None = field(init=False)
     _children: list[Widget] = field(init=False, default_factory=list)
-    _render_order: list[Widget] = field(init=False, default_factory=list)
-    _z_index: int = field(init=False, default=0)
-
-    # --- Widget Hierarchy Output Fields (Cached Data) ---
-    _z_order: list[Widget] | None = field(init=False, default=None)
 
     # --- Layout Pass Input Fields ---
     _init_x: float | AUTO = field(init=False)
@@ -119,6 +114,11 @@ class Widget(mixins.InitReprMixin):
     # --- Paint Pass Input Fields ---
     _style: WidgetStyle | None = field(init=False, default=None)
     _layout: paint.AcceptsImage | None = field(init=False, default=None)
+    _z_index: int = field(init=False, default=0)
+    _render_order: list[Widget] = field(init=False, default_factory=list)
+
+    # --- Paint Pass Output Fields (Cached Data) ---
+    _z_order: list[Widget] | None = field(init=False, default=None)
 
     # --- Composite Pass Input Fields ---
     _offset: Vector2D = field(init=False, default_factory=Vector2D)
@@ -168,23 +168,6 @@ class Widget(mixins.InitReprMixin):
         """The copied list of children widgets."""
         return self._children.copy()
 
-    @property
-    def render_order(self) -> list[Widget]:
-        """The copied list of render-ordered children widgets."""
-        return self._render_order.copy()
-
-    @property
-    def z_index(self) -> int:
-        """The z-index of the widget."""
-        return self._z_index
-
-    @z_index.setter
-    def z_index(self, value: int) -> None:
-        if value != self._z_index:
-            self._z_index = value
-            if self.parent:
-                self.parent.invalidate_render_cache()
-
     # --- Layout Pass Properties ---
     @property
     def init_x(self) -> float | AUTO:
@@ -225,6 +208,42 @@ class Widget(mixins.InitReprMixin):
     def layout_size(self) -> Size:
         """The final size of the widget before transformations."""
         return self._layout_size
+
+    # --- Paint Pass Properties ---
+    @property
+    def style(self) -> WidgetStyle | None:
+        """The style of the widget."""
+        return self._style
+
+    @style.setter
+    def style(self, value: WidgetStyle | None) -> None:
+        self._style = value
+
+    @property
+    def layout(self) -> paint.AcceptsImage | None:
+        """The layout of the widget."""
+        return self._layout
+
+    @layout.setter
+    def layout(self, value: paint.AcceptsImage | None) -> None:
+        self._layout = value
+
+    @property
+    def z_index(self) -> int:
+        """The z-index of the widget."""
+        return self._z_index
+
+    @z_index.setter
+    def z_index(self, value: int) -> None:
+        if value != self._z_index:
+            self._z_index = value
+            if self.parent:
+                self.parent.invalidate_render_cache()
+
+    @property
+    def render_order(self) -> list[Widget]:
+        """The copied list of render-ordered children widgets."""
+        return self._render_order.copy()
 
     # --- Composite Pass Properties ---
     @property
@@ -333,25 +352,6 @@ class Widget(mixins.InitReprMixin):
         """The origin of the widget after transformations."""
         return self.local_to_screen(0.0, 0.0)
 
-    # --- Paint Pass Properties ---
-    @property
-    def style(self) -> WidgetStyle | None:
-        """The style of the widget."""
-        return self._style
-
-    @style.setter
-    def style(self, value: WidgetStyle | None) -> None:
-        self._style = value
-
-    @property
-    def layout(self) -> paint.AcceptsImage | None:
-        """The layout of the widget."""
-        return self._layout
-
-    @layout.setter
-    def layout(self, value: paint.AcceptsImage | None) -> None:
-        self._layout = value
-
     # --- Gesture Dispatch Properties ---
     @property
     def handlers(self) -> dict[HandlerKey, Handler]:
@@ -362,15 +362,6 @@ class Widget(mixins.InitReprMixin):
     def _set_parent(self, value: Widget | None, /) -> None:
         """Set this widget's parent."""
         self._parent_ref = None if value is None else weakref.ref(value)
-
-    def is_ancestor_of(self, target: Widget) -> bool:
-        """Determine if this widget is an ancestor of target."""
-        current = target.parent
-        while current is not None:
-            if current is self:
-                return True
-            current = current.parent
-        return False
 
     def add_child(self, child: Widget) -> None:
         """Append a new or re-parented child to the end of children."""
@@ -446,37 +437,14 @@ class Widget(mixins.InitReprMixin):
         self.measure()
         self.arrange()
 
-    def bring_to_front(self) -> None:
-        """Bring this widget to the front of its parent's render order."""
-        if self.parent is None:
-            return
-
-        render_order = self.parent._render_order  # noqa: SLF001
-        if render_order and render_order[-1] is not self:
-            render_order.remove(self)
-            render_order.append(self)
-            self.parent.invalidate_render_cache()
-
-    def send_to_back(self) -> None:
-        """Send this widget to the back of its parent's render order."""
-        if self.parent is None:
-            return
-
-        render_order = self.parent._render_order  # noqa: SLF001
-        if render_order and render_order[0] is not self:
-            render_order.remove(self)
-            render_order.insert(0, self)
-            self.parent.invalidate_render_cache()
-
-    def get_z_order(self) -> list[Widget]:
-        """Return child widgets ordered by their z-index."""
-        # Return cached z-order if not stale
-        if self._z_order is not None:
-            return self._z_order
-
-        order = sorted(self._render_order, key=lambda child: child.z_index)
-        self._z_order = order
-        return order
+    def is_ancestor_of(self, target: Widget) -> bool:
+        """Determine if this widget is an ancestor of target."""
+        current = target.parent
+        while current is not None:
+            if current is self:
+                return True
+            current = current.parent
+        return False
 
     # --- Layout Pass: Measure ---
     def measure(
@@ -580,7 +548,17 @@ class Widget(mixins.InitReprMixin):
         for child in self._children:
             child.arrange()
 
-    # --- Paint Pass: Local Rendering ---
+    # --- Paint Pass Methods ---
+    def get_z_order(self) -> list[Widget]:
+        """Return child widgets ordered by their z-index."""
+        # Return cached z-order if not stale
+        if self._z_order is not None:
+            return self._z_order
+
+        order = sorted(self._render_order, key=lambda child: child.z_index)
+        self._z_order = order
+        return order
+
     def render_local(self) -> Image.Image | None:
         """Render this widget's style and layout onto an image."""
         width = int(self._layout_size.width)
@@ -595,7 +573,6 @@ class Widget(mixins.InitReprMixin):
             (width, height), self._style, self._layout
         )
 
-    # --- Paint Pass: Global Rendering ---
     def render_global(
         self, screen: Image.Image, *, reset_screen: bool = False
     ) -> None:
@@ -611,7 +588,29 @@ class Widget(mixins.InitReprMixin):
         for child in self.get_z_order():
             child.render_global(screen)
 
-    # --- Composite Pass: Local Transformations ---
+    def bring_to_front(self) -> None:
+        """Bring this widget to the front of its parent's render order."""
+        if self.parent is None:
+            return
+
+        render_order = self.parent._render_order  # noqa: SLF001
+        if render_order and render_order[-1] is not self:
+            render_order.remove(self)
+            render_order.append(self)
+            self.parent.invalidate_render_cache()
+
+    def send_to_back(self) -> None:
+        """Send this widget to the back of its parent's render order."""
+        if self.parent is None:
+            return
+
+        render_order = self.parent._render_order  # noqa: SLF001
+        if render_order and render_order[0] is not self:
+            render_order.remove(self)
+            render_order.insert(0, self)
+            self.parent.invalidate_render_cache()
+
+    # --- Composite Pass Methods ---
     def get_local_transform(self) -> AffineMatrix:
         """Get the local transformation matrix."""
         # Return cached matrix if not stale
@@ -648,7 +647,6 @@ class Widget(mixins.InitReprMixin):
         self._local_matrix = mat
         return mat
 
-    # --- Composite Pass: Global Transformations ---
     def get_global_transform(self) -> AffineMatrix:
         """Get the global transformation matrix."""
         # Return cached matrix if not stale

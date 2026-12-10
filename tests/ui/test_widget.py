@@ -46,29 +46,6 @@ class TestWidgetProperties:
         assert root.children is not children
         assert root.children == children
 
-    def test_render_order_property_returns_copy(self) -> None:
-        """Render order property returns a copy list."""
-        render_order = [widget.Widget(), widget.Widget(), widget.Widget()]
-        root = widget.Widget()
-        root._render_order = render_order
-
-        assert root.render_order is not render_order
-        assert root.render_order == render_order
-
-    def test_z_index_property_returns_value(self) -> None:
-        """Z index property returns value."""
-        root = widget.Widget()
-        root._z_index = 10
-
-        assert root.z_index == 10
-
-    def test_z_index_property_sets_value(self) -> None:
-        """Z index property sets value."""
-        root = widget.Widget()
-
-        root.z_index = 10
-        assert root._z_index == 10
-
     def test_init_x_property_returns_value(self) -> None:
         """Init x property returns value."""
         root = widget.Widget()
@@ -328,6 +305,29 @@ class TestWidgetProperties:
 
         assert root._layout is mock_layout
 
+    def test_z_index_property_returns_value(self) -> None:
+        """Z index property returns value."""
+        root = widget.Widget()
+        root._z_index = 10
+
+        assert root.z_index == 10
+
+    def test_z_index_property_sets_value(self) -> None:
+        """Z index property sets value."""
+        root = widget.Widget()
+
+        root.z_index = 10
+        assert root._z_index == 10
+
+    def test_render_order_property_returns_copy(self) -> None:
+        """Render order property returns a copy list."""
+        render_order = [widget.Widget(), widget.Widget(), widget.Widget()]
+        root = widget.Widget()
+        root._render_order = render_order
+
+        assert root.render_order is not render_order
+        assert root.render_order == render_order
+
     def test_handlers_property_returns_copy(self) -> None:
         """Handlers property returns a copied dict."""
         handlers = {1: object(), 2: object(), 3: object()}
@@ -340,29 +340,6 @@ class TestWidgetProperties:
 
 class TestWidgetHierarchy:
     """Widget Hierarchy."""
-
-    def test_is_ancestor_of_returns_bool(self) -> None:
-        """Widget is or is not an ancestor of another."""
-        root = widget.Widget(width=100, height=100)
-        child = widget.Widget()
-        grandchild = widget.Widget()
-        root._children = [child]
-        root._render_order = [child]
-        child._children = [grandchild]
-        child._render_order = [grandchild]
-        child._set_parent(root)
-        grandchild._set_parent(child)
-
-        assert root.is_ancestor_of(child)
-        assert root.is_ancestor_of(grandchild)
-        assert child.is_ancestor_of(grandchild)
-
-        assert not root.is_ancestor_of(root)
-        assert not child.is_ancestor_of(child)
-        assert not child.is_ancestor_of(root)
-        assert not grandchild.is_ancestor_of(grandchild)
-        assert not grandchild.is_ancestor_of(child)
-        assert not grandchild.is_ancestor_of(root)
 
     def test_add_child_sets_parent(self) -> None:
         """Adding a child sets its parent."""
@@ -699,78 +676,28 @@ class TestWidgetHierarchy:
         measure.assert_called_once_with()
         arrange.assert_called_once_with()
 
-    def test_bring_to_front_moves_to_end(self) -> None:
-        """Bringing to front moves to end of parent render order."""
-        root = widget.Widget()
-        child1 = widget.Widget()
-        child2 = widget.Widget()
-        root._children = [child1, child2]
-        root._render_order = [child1, child2]
-        child1._set_parent(root)
-        child2._set_parent(root)
+    def test_is_ancestor_of_returns_expected_bool(self) -> None:
+        """Widget is or is not an ancestor of another."""
+        root = widget.Widget(width=100, height=100)
+        child = widget.Widget()
+        grandchild = widget.Widget()
+        root._children = [child]
+        root._render_order = [child]
+        child._children = [grandchild]
+        child._render_order = [grandchild]
+        child._set_parent(root)
+        grandchild._set_parent(child)
 
-        child1.bring_to_front()
-        assert root._render_order == [child2, child1]
+        assert root.is_ancestor_of(child)
+        assert root.is_ancestor_of(grandchild)
+        assert child.is_ancestor_of(grandchild)
 
-        child1.bring_to_front()
-        assert root._render_order == [child2, child1]
-
-    def test_bring_to_front_skips_on_no_parent(self) -> None:
-        """Bringing to front is skipped when widget has no parent."""
-        root = widget.Widget()
-        child1 = widget.Widget()
-        child2 = widget.Widget()
-        root._children = [child1, child2]
-        root._render_order = [child1, child2]
-        child1._set_parent(root)
-        child2._set_parent(root)
-
-        root.bring_to_front()
-        assert root._render_order == [child1, child2]
-
-    def test_send_to_back_moves_to_beginning(self) -> None:
-        """Sending to back moves to beginning of parent render order."""
-        root = widget.Widget()
-        child1 = widget.Widget()
-        child2 = widget.Widget()
-        root._children = [child2, child1]
-        root._render_order = [child2, child1]
-        child1._set_parent(root)
-        child2._set_parent(root)
-
-        child1.send_to_back()
-        assert root._render_order == [child1, child2]
-
-        child1.send_to_back()
-        assert root._render_order == [child1, child2]
-
-    def test_send_to_back_skips_on_no_parent(self) -> None:
-        """Sending to back is skipped when widget has no parent."""
-        root = widget.Widget()
-        child1 = widget.Widget()
-        child2 = widget.Widget()
-        root._children = [child2, child1]
-        root._render_order = [child2, child1]
-        child1._set_parent(root)
-        child2._set_parent(root)
-
-        root.send_to_back()
-        assert root._render_order == [child2, child1]
-
-    def test_z_order_returns_sorted_render_order(self) -> None:
-        """Z order returns a sorted render_order by z-index."""
-        child1 = widget.Widget()
-        child2 = widget.Widget()
-        child3 = widget.Widget()
-        child1._z_index = 1
-        child2._z_index = 1
-        child3._z_index = 0
-        render_order = [child1, child2, child3]
-        root = widget.Widget()
-        root._render_order = render_order
-
-        assert root.get_z_order() is not render_order
-        assert root.get_z_order() == [child3, child1, child2]
+        assert not root.is_ancestor_of(root)
+        assert not child.is_ancestor_of(child)
+        assert not child.is_ancestor_of(root)
+        assert not grandchild.is_ancestor_of(grandchild)
+        assert not grandchild.is_ancestor_of(child)
+        assert not grandchild.is_ancestor_of(root)
 
 
 class TestWidgetMeasure:
@@ -917,6 +844,83 @@ class TestWidgetArrange:
 
         assert child._layout_size.width == 100.0
         assert child._layout_size.height == 50.0
+
+
+class TestWidgetPaintPass:
+    """Widget Paint Pass."""
+
+    def test_z_order_returns_sorted_render_order(self) -> None:
+        """Z order returns a sorted render_order by z-index."""
+        child1 = widget.Widget()
+        child2 = widget.Widget()
+        child3 = widget.Widget()
+        child1._z_index = 1
+        child2._z_index = 1
+        child3._z_index = 0
+        render_order = [child1, child2, child3]
+        root = widget.Widget()
+        root._render_order = render_order
+
+        assert root.get_z_order() is not render_order
+        assert root.get_z_order() == [child3, child1, child2]
+
+    def test_bring_to_front_moves_to_end(self) -> None:
+        """Bringing to front moves to end of parent render order."""
+        root = widget.Widget()
+        child1 = widget.Widget()
+        child2 = widget.Widget()
+        root._children = [child1, child2]
+        root._render_order = [child1, child2]
+        child1._set_parent(root)
+        child2._set_parent(root)
+
+        child1.bring_to_front()
+        assert root._render_order == [child2, child1]
+
+        child1.bring_to_front()
+        assert root._render_order == [child2, child1]
+
+    def test_bring_to_front_skips_on_no_parent(self) -> None:
+        """Bringing to front is skipped when widget has no parent."""
+        root = widget.Widget()
+        child1 = widget.Widget()
+        child2 = widget.Widget()
+        root._children = [child1, child2]
+        root._render_order = [child1, child2]
+        child1._set_parent(root)
+        child2._set_parent(root)
+
+        root.bring_to_front()
+        assert root._render_order == [child1, child2]
+
+    def test_send_to_back_moves_to_beginning(self) -> None:
+        """Sending to back moves to beginning of parent render order."""
+        root = widget.Widget()
+        child1 = widget.Widget()
+        child2 = widget.Widget()
+        root._children = [child2, child1]
+        root._render_order = [child2, child1]
+        child1._set_parent(root)
+        child2._set_parent(root)
+
+        child1.send_to_back()
+        assert root._render_order == [child1, child2]
+
+        child1.send_to_back()
+        assert root._render_order == [child1, child2]
+
+    def test_send_to_back_skips_on_no_parent(self) -> None:
+        """Sending to back is skipped when widget has no parent."""
+        root = widget.Widget()
+        child1 = widget.Widget()
+        child2 = widget.Widget()
+        root._children = [child2, child1]
+        root._render_order = [child2, child1]
+        child1._set_parent(root)
+        child2._set_parent(root)
+
+        root.send_to_back()
+        assert root._render_order == [child2, child1]
 
 
 class TestWidgetRenderLocal:
@@ -1421,6 +1425,7 @@ class TestWidgetTransformCache:
             pass
 
         root.layout = draw_layout
+        root.z_index = 10
 
         assert root._local_matrix is local
         assert root._global_matrix is global_
@@ -1437,40 +1442,6 @@ class TestWidgetTransformCache:
 
         assert new_inverse is not old_inverse
         assert (local_origin.x, local_origin.y) == pytest.approx((0.0, 0.0))
-
-
-class TestWidgetHitTest:
-    """Widget hit_test."""
-
-    def test_hit_test_after_translation(self) -> None:
-        """Hit test after translation."""
-        root = widget.Widget()
-        root._layout_pos = models.Vector2D(20.0, 30.0)
-        root._layout_size = models.Size(100.0, 50.0)
-        root._offset = models.Vector2D(10.0, 15.0)
-
-        assert root.hit_test(40, 55) is True  # local (10, 10)
-        assert root.hit_test(130, 55) is False  # local x is outside
-
-    def test_hit_test_after_scaling(self) -> None:
-        """Hit test after scaling."""
-        root = widget.Widget()
-        root._layout_pos = models.Vector2D(20.0, 30.0)
-        root._layout_size = models.Size(100.0, 50.0)
-        root._scale = models.Vector2D(2.0, 0.5)
-
-        assert root.hit_test(180, 50) is True  # local (80, 40)
-        assert root.hit_test(222, 42.5) is False  # local x is outside
-
-    def test_hit_test_after_rotation(self) -> None:
-        """Hit test after rotation."""
-        root = widget.Widget()
-        root._layout_pos = models.Vector2D(20.0, 30.0)
-        root._layout_size = models.Size(100.0, 50.0)
-        root._rotation = 90
-
-        assert root.hit_test(40, 20) is True  # local (10, 20)
-        assert root.hit_test(40, 31) is False  # local (-1, 20) is outside
 
 
 class TestWidgetGestureDispatch:
@@ -1798,6 +1769,40 @@ class TestWidgetGestureDispatch:
 
         with pytest.raises(TypeError, match="Expected a single-touch"):
             root.propagate_gesture(object())  # pyright: ignore[reportArgumentType]
+
+
+class TestWidgetHitTest:
+    """Widget hit_test."""
+
+    def test_hit_test_after_translation(self) -> None:
+        """Hit test after translation."""
+        root = widget.Widget()
+        root._layout_pos = models.Vector2D(20.0, 30.0)
+        root._layout_size = models.Size(100.0, 50.0)
+        root._offset = models.Vector2D(10.0, 15.0)
+
+        assert root.hit_test(40, 55) is True  # local (10, 10)
+        assert root.hit_test(130, 55) is False  # local x is outside
+
+    def test_hit_test_after_scaling(self) -> None:
+        """Hit test after scaling."""
+        root = widget.Widget()
+        root._layout_pos = models.Vector2D(20.0, 30.0)
+        root._layout_size = models.Size(100.0, 50.0)
+        root._scale = models.Vector2D(2.0, 0.5)
+
+        assert root.hit_test(180, 50) is True  # local (80, 40)
+        assert root.hit_test(222, 42.5) is False  # local x is outside
+
+    def test_hit_test_after_rotation(self) -> None:
+        """Hit test after rotation."""
+        root = widget.Widget()
+        root._layout_pos = models.Vector2D(20.0, 30.0)
+        root._layout_size = models.Size(100.0, 50.0)
+        root._rotation = 90
+
+        assert root.hit_test(40, 20) is True  # local (10, 20)
+        assert root.hit_test(40, 31) is False  # local (-1, 20) is outside
 
 
 def test_local_screen_conversion_round_trips() -> None:
