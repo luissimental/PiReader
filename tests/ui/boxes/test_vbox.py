@@ -211,8 +211,8 @@ class TestVBoxOnArrange:
 
         assert child._layout_size.height == pytest.approx(10)
 
-    def test_arrange_ignores_init_y(self) -> None:
-        """Init y is ignored."""
+    def test_arrange_respects_init_y(self) -> None:
+        """Explicit y positions are respected."""
         root = vbox.VBox(width=50, height=300)
         child = widget.Widget(y=10)
         root._children = [child]
@@ -221,4 +221,33 @@ class TestVBoxOnArrange:
         root.measure()
         root.arrange()
 
-        assert child._layout_pos.y == pytest.approx(0)
+        assert child._layout_pos.y == pytest.approx(10)
+
+    def test_update_layout_y_survives_parent_arrangement(self) -> None:
+        """A dynamically set y position survives a later VBox layout pass."""
+        root = vbox.VBox(width=50, height=300)
+        child = widget.Widget(height=10)
+        root._children = [child]
+        child._set_parent(root)
+
+        child.update_layout(y=40)
+        root.measure()
+        root.arrange()
+
+        assert child.layout_pos.y == pytest.approx(40)
+
+    def test_auto_y_children_continue_after_explicit_y(self) -> None:
+        """Auto-positioned children flow after explicit positioned children."""
+        root = vbox.VBox(width=50, height=300)
+        root.spacing = 2
+        positioned = widget.Widget(y=10, height=20)
+        flowing = widget.Widget(height=10)
+        root._children = [positioned, flowing]
+        positioned._set_parent(root)
+        flowing._set_parent(root)
+
+        root.measure()
+        root.arrange()
+
+        assert positioned.layout_pos.y == pytest.approx(10)
+        assert flowing.layout_pos.y == pytest.approx(32)

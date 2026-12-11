@@ -700,6 +700,53 @@ class TestWidgetHierarchy:
         assert not grandchild.is_ancestor_of(root)
 
 
+class TestWidgetLayoutPass:
+    """Widget Layout Pass."""
+
+    def test_update_layout_persists_inputs_through_parent_layout(self) -> None:
+        """Updating explicit inputs survives the next parent layout pass."""
+        root = widget.Widget(width=100, height=100)
+        child = widget.Widget()
+        root.add_child(child)
+
+        child.update_layout(x=10, height=20)
+
+        assert child.init_x == 10
+        assert child.init_width is AUTO
+        assert child.layout_pos.x == 10
+        assert child.layout_size == models.Size(100, 20)
+
+    def test_update_layout_can_restore_auto(self) -> None:
+        """Setting an input to AUTO returns it to automatic layout."""
+        root = widget.Widget(width=100, height=100)
+        child = widget.Widget(width=20, height=30)
+        root.add_child(child)
+
+        child.update_layout(width=AUTO)
+
+        assert child.init_width is AUTO
+        assert child.layout_size.width == 100
+
+    def test_update_layout_skips_measure_and_arrange(
+        self, mocker: pytest_mock.MockerFixture
+    ) -> None:
+        """Attempting to update layout with no changes has no effect."""
+        root = widget.Widget(width=100, height=100)
+        child = widget.Widget(x=0, y=10, width=20, height=30)
+        root.add_child(child)
+        spy_measure = mocker.spy(root, "measure")
+        spy_arrange = mocker.spy(root, "arrange")
+
+        child.update_layout(x=0, y=10, width=20, height=30)
+
+        spy_measure.assert_not_called()
+        spy_arrange.assert_not_called()
+        assert child.init_x == 0
+        assert child.init_y == 10
+        assert child.init_width == 20
+        assert child.init_height == 30
+
+
 class TestWidgetMeasure:
     """Widget measure."""
 

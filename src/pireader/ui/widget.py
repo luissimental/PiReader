@@ -17,6 +17,7 @@ Size = models.Size
 Vector2D = models.Vector2D
 
 AUTO = sentinel("AUTO")
+_UNSET = sentinel("UNSET")
 
 
 @dataclass(repr=False, slots=True, weakref_slot=True, eq=False)
@@ -448,10 +449,10 @@ class Widget(mixins.InitReprMixin):
         available_width: float | AUTO = AUTO,
         available_height: float | AUTO = AUTO,
     ) -> Size:
-        """Determine the widget and descendant desired position and sizes.
+        """Measure desired geometry using available bounds.
 
-        Will always respect the initial width and height, then fall back to the
-        available size or parent layout size, whichever is defined.
+        Use this low-level pass when supplying root bounds or remeasuring a
+        layout. Persistent input changes should use :meth:`update_layout`.
 
         Args:
           available_width:
@@ -507,10 +508,11 @@ class Widget(mixins.InitReprMixin):
         final_w: float | AUTO = AUTO,
         final_h: float | AUTO = AUTO,
     ) -> None:
-        """Assign the widget and descendants the final position and dimensions.
+        """Apply measured geometry, optionally overriding this layout pass.
 
-        This is the final arrangement before transformations are applied in the
-        Composite Pass stage.
+        Use for low-level layout or one-pass overrides. These overrides do not
+        change persistent inputs. Use :meth:`update_layout` for persistent
+        changes.
 
         Args:
           final_x:
@@ -543,6 +545,40 @@ class Widget(mixins.InitReprMixin):
         """Arrange by desired positions and sizes."""
         for child in self._children:
             child.arrange()
+
+    def update_layout(
+        self,
+        *,
+        x: float | AUTO | _UNSET = _UNSET,
+        y: float | AUTO | _UNSET = _UNSET,
+        width: float | AUTO | _UNSET = _UNSET,
+        height: float | AUTO | _UNSET = _UNSET,
+    ) -> None:
+        """Update persistent layout inputs and re-layout from the root.
+
+        Omitted values remain unchanged. Set a value to `AUTO` to return that
+        dimension or position to automatic layout.
+        """
+        changed = False
+        if x is not _UNSET and x != self._init_x:
+            self._init_x = x
+            changed = True
+        if y is not _UNSET and y != self._init_y:
+            self._init_y = y
+            changed = True
+        if width is not _UNSET and width != self._init_w:
+            self._init_w = width
+            changed = True
+        if height is not _UNSET and height != self._init_h:
+            self._init_h = height
+            changed = True
+
+        if changed:
+            root = self
+            while root.parent is not None:
+                root = root.parent
+            root.measure()
+            root.arrange()
 
     # --- Paint Pass Methods ---
     def get_z_order(self) -> list[Widget]:

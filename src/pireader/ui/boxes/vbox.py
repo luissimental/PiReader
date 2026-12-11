@@ -11,9 +11,9 @@ from pireader.ui import widget
 class VBox(widget.Widget):
     """A widget that arranges content vertically.
 
-    This widget respects children's explicit heights and automatically
-    calculates auto-heights. The initial y position of children is ignored due
-    to their positioning during arrangement.
+    This widget respects children's explicit y positions and heights, and
+    automatically positions children with auto y values and calculates
+    auto-heights.
 
     Widths are stretched to fill the bounds unless explicitly defined. Children
     are positioned at x = 0 unless explicitly defined.
@@ -73,6 +73,10 @@ class VBox(widget.Widget):
         """Stack children sequentially down the layout."""
         current_y = 0.0
         for child in self._children:
-            # Assign position and pass layout command downwards
-            child.arrange(child.desired_pos.x, current_y)
-            current_y += child.desired_size.height + self._spacing
+            if child.init_y is widget.AUTO:
+                child_y = current_y
+            else:
+                child_y = child.desired_pos.y
+
+            child.arrange(child.desired_pos.x, child_y)
+            current_y = child_y + child.desired_size.height + self._spacing
