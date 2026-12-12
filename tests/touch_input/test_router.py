@@ -136,10 +136,10 @@ class TestGestureRouterMultiTouch:
         tester.route_single_touch(SingleTouch.DOWN, 1, 10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, 10, 25)
 
-        assert tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        assert tester.route_multi_touch(MultiTouch.BEGIN)
         assert tester.calls == [
             ("CHILD1", "ST CANCEL 1"),
-            ("CHILD1", "MT POINTER_DOWN"),
+            ("CHILD1", "MT BEGIN"),
         ]
 
     def test_multi_touch_promotion_on_two_widget_focus(self) -> None:
@@ -149,7 +149,7 @@ class TestGestureRouterMultiTouch:
         tester.route_single_touch(SingleTouch.DOWN, 1, 10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, 10, 75)
 
-        assert tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        assert tester.route_multi_touch(MultiTouch.BEGIN)
         assert tester.calls == [("CHILD2", "ST DOWN 2")]
 
     def test_multi_touch_promotion_on_no_widget_focus(self) -> None:
@@ -159,7 +159,7 @@ class TestGestureRouterMultiTouch:
         tester.route_single_touch(SingleTouch.DOWN, 1, -10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, -10, 25)
 
-        assert not tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        assert not tester.route_multi_touch(MultiTouch.BEGIN)
         assert not tester.calls
 
     def test_multi_touch_on_single_widget_focus_after_release(self) -> None:
@@ -168,13 +168,13 @@ class TestGestureRouterMultiTouch:
 
         tester.route_single_touch(SingleTouch.DOWN, 1, 10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, 10, 25)
-        tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        tester.route_multi_touch(MultiTouch.BEGIN)
 
         assert not tester.route_single_touch(SingleTouch.RELEASE, 1, 10, 25)
         assert not tester.calls
 
-        assert tester.route_multi_touch(MultiTouch.POINTER_UP)
-        assert tester.calls == [("CHILD1", "MT POINTER_UP")]
+        assert tester.route_multi_touch(MultiTouch.END)
+        assert tester.calls == [("CHILD1", "MT END")]
 
         assert not tester.route_single_touch(SingleTouch.DRAG, 2, 10, 25)
         assert not tester.calls
@@ -191,12 +191,12 @@ class TestGestureRouterMultiTouch:
 
         tester.route_single_touch(SingleTouch.DOWN, 1, 10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, 10, 75)
-        tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        tester.route_multi_touch(MultiTouch.BEGIN)
 
         assert not tester.route_single_touch(SingleTouch.RELEASE, 1, 10, 25)
         assert not tester.calls
 
-        assert tester.route_multi_touch(MultiTouch.POINTER_UP)
+        assert tester.route_multi_touch(MultiTouch.END)
         assert tester.calls == [("CHILD1", "ST RELEASE 1")]
 
         assert tester.route_single_touch(SingleTouch.DRAG, 2, 10, 75)
@@ -214,12 +214,12 @@ class TestGestureRouterMultiTouch:
 
         tester.route_single_touch(SingleTouch.DOWN, 1, -10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, -10, 25)
-        tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        tester.route_multi_touch(MultiTouch.BEGIN)
 
         assert not tester.route_single_touch(SingleTouch.RELEASE, 1, -10, 25)
         assert not tester.calls
 
-        assert not tester.route_multi_touch(MultiTouch.POINTER_UP)
+        assert not tester.route_multi_touch(MultiTouch.END)
         assert not tester.calls
 
         assert not tester.route_single_touch(SingleTouch.DRAG, 2, -10, 25)
@@ -244,10 +244,10 @@ class TestGestureRouterMultiTouch:
         assert not tester.route_single_touch(SingleTouch.DOWN, 2, 10, 25)
         assert not tester.calls
 
-        assert tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        assert tester.route_multi_touch(MultiTouch.BEGIN)
         assert tester.calls == [
             ("CHILD1", "ST CANCEL 1"),
-            ("CHILD1", "MT POINTER_DOWN"),
+            ("CHILD1", "MT BEGIN"),
         ]
 
         assert not tester.route_single_touch(SingleTouch.DRAG, 1, 10, 25)
@@ -259,8 +259,8 @@ class TestGestureRouterMultiTouch:
         assert not tester.route_single_touch(SingleTouch.RELEASE, 2, 10, 25)
         assert not tester.calls
 
-        assert tester.route_multi_touch(MultiTouch.POINTER_UP)
-        assert tester.calls == [("CHILD1", "MT POINTER_UP")]
+        assert tester.route_multi_touch(MultiTouch.END)
+        assert tester.calls == [("CHILD1", "MT END")]
 
         assert not tester.route_single_touch(SingleTouch.DRAG, 1, 10, 25)
         assert not tester.calls
@@ -268,7 +268,7 @@ class TestGestureRouterMultiTouch:
         assert not tester.route_single_touch(SingleTouch.DOWN, 2, 10, 25)
         assert not tester.calls
 
-        assert not tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        assert not tester.route_multi_touch(MultiTouch.BEGIN)
         assert not tester.calls
 
         assert not tester.route_single_touch(SingleTouch.DRAG, 2, 10, 25)
@@ -280,7 +280,7 @@ class TestGestureRouterMultiTouch:
         assert not tester.route_single_touch(SingleTouch.RELEASE, 1, 10, 25)
         assert not tester.calls
 
-        assert not tester.route_multi_touch(MultiTouch.POINTER_UP)
+        assert not tester.route_multi_touch(MultiTouch.END)
         assert not tester.calls
 
         assert not tester.route_single_touch(SingleTouch.DRAG, 2, 10, 25)
@@ -305,7 +305,7 @@ class TestGestureRouterMultiTouch:
         assert not tester.route_single_touch(SingleTouch.DOWN, 2, 10, 75)
         assert not tester.calls
 
-        assert tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        assert tester.route_multi_touch(MultiTouch.BEGIN)
         assert tester.calls == [("CHILD2", "ST DOWN 2")]
 
         assert not tester.route_single_touch(SingleTouch.DRAG, 1, 10, 25)
@@ -317,7 +317,7 @@ class TestGestureRouterMultiTouch:
         assert not tester.route_single_touch(SingleTouch.RELEASE, 2, 10, 75)
         assert not tester.calls
 
-        assert tester.route_multi_touch(MultiTouch.POINTER_UP)
+        assert tester.route_multi_touch(MultiTouch.END)
         assert tester.calls == [("CHILD2", "ST RELEASE 2")]
 
         assert tester.route_single_touch(SingleTouch.DRAG, 1, 10, 25)
@@ -326,7 +326,7 @@ class TestGestureRouterMultiTouch:
         assert not tester.route_single_touch(SingleTouch.DOWN, 2, 10, 75)
         assert not tester.calls
 
-        assert tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        assert tester.route_multi_touch(MultiTouch.BEGIN)
         assert tester.calls == [("CHILD2", "ST DOWN 2")]
 
         assert not tester.route_single_touch(SingleTouch.DRAG, 2, 10, 75)
@@ -338,7 +338,7 @@ class TestGestureRouterMultiTouch:
         assert not tester.route_single_touch(SingleTouch.RELEASE, 1, 10, 25)
         assert not tester.calls
 
-        assert tester.route_multi_touch(MultiTouch.POINTER_UP)
+        assert tester.route_multi_touch(MultiTouch.END)
         assert tester.calls == [("CHILD1", "ST RELEASE 1")]
 
         assert tester.route_single_touch(SingleTouch.DRAG, 2, 10, 75)
@@ -363,7 +363,7 @@ class TestGestureRouterMultiTouch:
         assert not tester.route_single_touch(SingleTouch.DOWN, 2, -10, 25)
         assert not tester.calls
 
-        assert not tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        assert not tester.route_multi_touch(MultiTouch.BEGIN)
         assert not tester.calls
 
         assert not tester.route_single_touch(SingleTouch.DRAG, 1, -10, 25)
@@ -375,7 +375,7 @@ class TestGestureRouterMultiTouch:
         assert not tester.route_single_touch(SingleTouch.RELEASE, 2, -10, 25)
         assert not tester.calls
 
-        assert not tester.route_multi_touch(MultiTouch.POINTER_UP)
+        assert not tester.route_multi_touch(MultiTouch.END)
         assert not tester.calls
 
         assert not tester.route_single_touch(SingleTouch.DRAG, 1, -10, 25)
@@ -384,7 +384,7 @@ class TestGestureRouterMultiTouch:
         assert not tester.route_single_touch(SingleTouch.DOWN, 2, -10, 25)
         assert not tester.calls
 
-        assert not tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        assert not tester.route_multi_touch(MultiTouch.BEGIN)
         assert not tester.calls
 
         assert not tester.route_single_touch(SingleTouch.DRAG, 2, -10, 25)
@@ -396,7 +396,7 @@ class TestGestureRouterMultiTouch:
         assert not tester.route_single_touch(SingleTouch.RELEASE, 1, -10, 25)
         assert not tester.calls
 
-        assert not tester.route_multi_touch(MultiTouch.POINTER_UP)
+        assert not tester.route_multi_touch(MultiTouch.END)
         assert not tester.calls
 
         assert not tester.route_single_touch(SingleTouch.DRAG, 2, -10, 25)
@@ -421,9 +421,9 @@ class TestGestureRouterCancelActiveGestures:
 
         tester.route_single_touch(SingleTouch.DOWN, 1, 10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, 10, 25)
-        tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        tester.route_multi_touch(MultiTouch.BEGIN)
         tester.route_single_touch(SingleTouch.RELEASE, 1, 10, 25)
-        tester.route_multi_touch(MultiTouch.POINTER_UP)
+        tester.route_multi_touch(MultiTouch.END)
         tester.route_single_touch(SingleTouch.RELEASE, 2, 10, 25)
 
         assert not tester.cancel_active_gestures()
@@ -485,7 +485,7 @@ class TestGestureRouterCancelActiveGestures:
         tester = RouterTester()
         tester.route_single_touch(SingleTouch.DOWN, 1, 10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, 10, 25)
-        tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        tester.route_multi_touch(MultiTouch.BEGIN)
         tester.route_single_touch(SingleTouch.DRAG, 1, 10, 25)
         assert tester.cancel_active_gestures()
         assert tester.calls == [("CHILD1", "MT CANCEL")]
@@ -493,7 +493,7 @@ class TestGestureRouterCancelActiveGestures:
         tester = RouterTester()
         tester.route_single_touch(SingleTouch.DOWN, 1, 10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, 10, 25)
-        tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        tester.route_multi_touch(MultiTouch.BEGIN)
         tester.route_single_touch(SingleTouch.RELEASE, 1, 10, 25)
         assert tester.cancel_active_gestures()
         assert tester.calls == [("CHILD1", "MT CANCEL")]
@@ -510,7 +510,7 @@ class TestGestureRouterCancelActiveGestures:
         tester = RouterTester()
         tester.route_single_touch(SingleTouch.DOWN, 1, 10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, 10, 75)
-        tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        tester.route_multi_touch(MultiTouch.BEGIN)
         tester.route_single_touch(SingleTouch.DRAG, 1, 10, 25)
         assert tester.cancel_active_gestures()
         assert tester.calls == [
@@ -521,7 +521,7 @@ class TestGestureRouterCancelActiveGestures:
         tester = RouterTester()
         tester.route_single_touch(SingleTouch.DOWN, 1, 10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, 10, 75)
-        tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        tester.route_multi_touch(MultiTouch.BEGIN)
         tester.route_single_touch(SingleTouch.RELEASE, 1, 10, 25)
         assert tester.cancel_active_gestures()
         assert tester.calls == [
@@ -541,7 +541,7 @@ class TestGestureRouterCancelActiveGestures:
         tester = RouterTester()
         tester.route_single_touch(SingleTouch.DOWN, 1, -10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, -10, 25)
-        tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        tester.route_multi_touch(MultiTouch.BEGIN)
         tester.route_single_touch(SingleTouch.DRAG, 1, -10, 25)
         assert not tester.cancel_active_gestures()
         assert not tester.calls
@@ -549,7 +549,7 @@ class TestGestureRouterCancelActiveGestures:
         tester = RouterTester()
         tester.route_single_touch(SingleTouch.DOWN, 1, -10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, -10, 25)
-        tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        tester.route_multi_touch(MultiTouch.BEGIN)
         tester.route_single_touch(SingleTouch.RELEASE, 1, -10, 25)
         assert not tester.cancel_active_gestures()
         assert not tester.calls
@@ -560,14 +560,14 @@ class TestGestureRouterCancelActiveGestures:
 
         tester.route_single_touch(SingleTouch.DOWN, 1, 10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, 10, 25)
-        tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        tester.route_multi_touch(MultiTouch.BEGIN)
         assert tester.cancel_active_gestures()
         assert tester.calls == [("CHILD1", "MT CANCEL")]
 
         tester = RouterTester()
         tester.route_single_touch(SingleTouch.DOWN, 1, 10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, 10, 25)
-        tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        tester.route_multi_touch(MultiTouch.BEGIN)
         tester.route_single_touch(SingleTouch.DRAG, 1, 10, 25)
         tester.route_multi_touch(MultiTouch.PAN)
         assert tester.cancel_active_gestures()
@@ -579,7 +579,7 @@ class TestGestureRouterCancelActiveGestures:
 
         tester.route_single_touch(SingleTouch.DOWN, 1, 10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, 10, 75)
-        tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        tester.route_multi_touch(MultiTouch.BEGIN)
         assert tester.cancel_active_gestures()
         assert tester.calls == [
             ("CHILD1", "ST CANCEL 1"),
@@ -589,7 +589,7 @@ class TestGestureRouterCancelActiveGestures:
         tester = RouterTester()
         tester.route_single_touch(SingleTouch.DOWN, 1, 10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, 10, 75)
-        tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        tester.route_multi_touch(MultiTouch.BEGIN)
         tester.route_single_touch(SingleTouch.DRAG, 1, 10, 25)
         tester.route_multi_touch(MultiTouch.PAN)
         assert tester.cancel_active_gestures()
@@ -604,14 +604,14 @@ class TestGestureRouterCancelActiveGestures:
 
         tester.route_single_touch(SingleTouch.DOWN, 1, -10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, -10, 25)
-        tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        tester.route_multi_touch(MultiTouch.BEGIN)
         assert not tester.cancel_active_gestures()
         assert not tester.calls
 
         tester = RouterTester()
         tester.route_single_touch(SingleTouch.DOWN, 1, -10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, -10, 25)
-        tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        tester.route_multi_touch(MultiTouch.BEGIN)
         tester.route_single_touch(SingleTouch.DRAG, 1, -10, 25)
         tester.route_multi_touch(MultiTouch.PAN)
         assert not tester.cancel_active_gestures()
@@ -623,9 +623,9 @@ class TestGestureRouterCancelActiveGestures:
 
         tester.route_single_touch(SingleTouch.DOWN, 1, 10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, 10, 25)
-        tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        tester.route_multi_touch(MultiTouch.BEGIN)
         tester.route_single_touch(SingleTouch.RELEASE, 1, 10, 25)
-        tester.route_multi_touch(MultiTouch.POINTER_UP)
+        tester.route_multi_touch(MultiTouch.END)
 
         assert not tester.cancel_active_gestures()
         assert not tester.calls
@@ -654,9 +654,9 @@ class TestGestureRouterCancelActiveGestures:
 
         tester.route_single_touch(SingleTouch.DOWN, 1, 10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, 10, 75)
-        tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        tester.route_multi_touch(MultiTouch.BEGIN)
         tester.route_single_touch(SingleTouch.RELEASE, 1, 10, 25)
-        tester.route_multi_touch(MultiTouch.POINTER_UP)
+        tester.route_multi_touch(MultiTouch.END)
 
         assert tester.cancel_active_gestures()
         assert tester.calls == [("CHILD2", "ST CANCEL 2")]
@@ -688,9 +688,9 @@ class TestGestureRouterCancelActiveGestures:
 
         tester.route_single_touch(SingleTouch.DOWN, 1, -10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, -10, 25)
-        tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        tester.route_multi_touch(MultiTouch.BEGIN)
         tester.route_single_touch(SingleTouch.RELEASE, 1, -10, 25)
-        tester.route_multi_touch(MultiTouch.POINTER_UP)
+        tester.route_multi_touch(MultiTouch.END)
 
         assert not tester.cancel_active_gestures()
         assert not tester.calls
@@ -732,9 +732,9 @@ class TestGestureRouterBypassRouter:
 
         tester.route_single_touch(SingleTouch.DOWN, 1, 10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, 10, 25)
-        tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        tester.route_multi_touch(MultiTouch.BEGIN)
         tester.route_single_touch(SingleTouch.FAST_TAP, 2, 10, 25)
-        tester.route_multi_touch(MultiTouch.POINTER_UP)
+        tester.route_multi_touch(MultiTouch.END)
         assert tester.route_single_touch(SingleTouch.SLOW_TAP, 2, 10, 25)
         assert tester.calls == [("CHILD1", "ST SLOW_TAP 2")]
 
@@ -744,9 +744,9 @@ class TestGestureRouterBypassRouter:
 
         tester.route_single_touch(SingleTouch.DOWN, 1, 10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, 10, 75)
-        tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        tester.route_multi_touch(MultiTouch.BEGIN)
         tester.route_single_touch(SingleTouch.FAST_TAP, 2, 10, 75)
-        tester.route_multi_touch(MultiTouch.POINTER_UP)
+        tester.route_multi_touch(MultiTouch.END)
         assert tester.route_single_touch(SingleTouch.SLOW_TAP, 2, 10, 75)
         assert tester.calls == [("CHILD2", "ST SLOW_TAP 2")]
 
@@ -756,9 +756,9 @@ class TestGestureRouterBypassRouter:
 
         tester.route_single_touch(SingleTouch.DOWN, 1, -10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, -10, 25)
-        tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        tester.route_multi_touch(MultiTouch.BEGIN)
         tester.route_single_touch(SingleTouch.FAST_TAP, 2, -10, 25)
-        tester.route_multi_touch(MultiTouch.POINTER_UP)
+        tester.route_multi_touch(MultiTouch.END)
         assert not tester.route_single_touch(SingleTouch.SLOW_TAP, 2, -10, 25)
         assert not tester.calls
 
@@ -768,9 +768,9 @@ class TestGestureRouterBypassRouter:
 
         tester.route_single_touch(SingleTouch.DOWN, 1, 10, 25)
         tester.route_single_touch(SingleTouch.DOWN, 2, 10, 75)
-        tester.route_multi_touch(MultiTouch.POINTER_DOWN)
+        tester.route_multi_touch(MultiTouch.BEGIN)
         tester.route_single_touch(SingleTouch.FAST_TAP, 2, 10, 25)
-        tester.route_multi_touch(MultiTouch.POINTER_UP)
+        tester.route_multi_touch(MultiTouch.END)
         tester.cancel_active_gestures()
         assert not tester.route_single_touch(SingleTouch.SLOW_TAP, 2, 10, 25)
         assert not tester.calls

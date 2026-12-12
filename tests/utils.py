@@ -34,7 +34,7 @@ def new_st_gesture(
 
 
 def new_mt_gesture(
-    state: enums.MultiTouchState = enums.MultiTouchState.POINTER_DOWN,
+    state: enums.MultiTouchState = enums.MultiTouchState.BEGIN,
     *,
     first_end: tuple[int, int, int, int] | tuple[int, int, int] | None = None,
     second_end: tuple[int, int, int, int] | tuple[int, int, int] | None = None,

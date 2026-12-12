@@ -7,7 +7,7 @@ if TYPE_CHECKING:
     from pireader.ui import widget
 
 _DOWN_STATES = frozenset(
-    {enums.SingleTouchState.DOWN, enums.MultiTouchState.POINTER_DOWN}
+    {enums.SingleTouchState.DOWN, enums.MultiTouchState.BEGIN}
 )
 _CANCEL_STATES = frozenset(
     {enums.SingleTouchState.CANCEL, enums.MultiTouchState.CANCEL}
@@ -103,7 +103,7 @@ class GestureRouter:
         # single- or no-focused widget ends until no fingers remain
         if (
             self._mode == "NORMAL"
-            and gesture.state == enums.MultiTouchState.POINTER_UP
+            and gesture.state == enums.MultiTouchState.END
             and len(set(self._active_targets.values())) <= 1
         ):
             self._active_targets.clear()

@@ -469,7 +469,7 @@ class TestNormalizeCallback:
         def gesture_cb(gesture: SingleTouch) -> bool:
             return gesture is self.st_down
 
-        @gestures.on_gesture(ST_State.DOWN, MT_State.POINTER_DOWN)
+        @gestures.on_gesture(ST_State.DOWN, MT_State.BEGIN)
         def empty_cb() -> bool:
             return True
 
@@ -505,7 +505,7 @@ class TestNormalizeCallback:
             assert cls is widget.Widget
             return gesture is self.st_down
 
-        @gestures.on_gesture(ST_State.DOWN, MT_State.POINTER_DOWN)
+        @gestures.on_gesture(ST_State.DOWN, MT_State.BEGIN)
         @classmethod
         def widget_cls(cls: type[Widget]) -> bool:
             assert isinstance(cls, type)
@@ -546,7 +546,7 @@ class TestNormalizeCallback:
         def gesture_static(gesture: SingleTouch) -> bool:
             return gesture in self.all_gestures
 
-        @gestures.on_gesture(ST_State.DOWN, MT_State.POINTER_DOWN, static=True)
+        @gestures.on_gesture(ST_State.DOWN, MT_State.BEGIN, static=True)
         @staticmethod
         def empty_static() -> bool:
             return True
@@ -590,7 +590,7 @@ class TestNormalizeCallback:
             def widget_mt(self) -> bool:
                 return isinstance(self, DecoratedWidget)
 
-            @gestures.on_gesture(ST_State.DOWN, MT_State.POINTER_DOWN)
+            @gestures.on_gesture(ST_State.DOWN, MT_State.BEGIN)
             def widget_mt_states(self) -> bool:
                 return isinstance(self, DecoratedWidget)
 
@@ -649,7 +649,7 @@ class TestNormalizeCallback:
                 assert isinstance(cls, type)
                 return cls is DecoratedWidget
 
-            @gestures.on_gesture(ST_State.DOWN, MT_State.POINTER_DOWN)
+            @gestures.on_gesture(ST_State.DOWN, MT_State.BEGIN)
             @classmethod
             def widget_cls_states(cls) -> bool:
                 assert isinstance(cls, type)
@@ -720,9 +720,7 @@ class TestNormalizeCallback:
             def gesture_static(gesture: Gesture) -> bool:
                 return gesture in self.all_gestures
 
-            @gestures.on_gesture(
-                ST_State.DOWN, MT_State.POINTER_DOWN, static=True
-            )
+            @gestures.on_gesture(ST_State.DOWN, MT_State.BEGIN, static=True)
             @staticmethod
             def empty_static() -> bool:
                 return True

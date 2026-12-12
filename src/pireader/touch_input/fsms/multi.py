@@ -130,9 +130,9 @@ class MultiTouchFSM(statemachine.StateChart):
         first: models.SingleTouchGesture,
         second: models.SingleTouchGesture,
     ) -> None:
-        """Generate a POINTER DOWN gesture."""
+        """Generate a BEGIN gesture."""
         self._current_gesture = models.MultiTouchGesture(
-            state=enums.MultiTouchState.POINTER_DOWN,
+            state=enums.MultiTouchState.BEGIN,
             first=first,
             second=second,
         )
@@ -142,9 +142,9 @@ class MultiTouchFSM(statemachine.StateChart):
         first: models.SingleTouchGesture,
         second: models.SingleTouchGesture,
     ) -> None:
-        """Generate a POINTER HOLD gesture."""
+        """Generate a HOLD gesture."""
         self._current_gesture = models.MultiTouchGesture(
-            state=enums.MultiTouchState.POINTER_HOLD,
+            state=enums.MultiTouchState.HOLD,
             first=first,
             second=second,
         )
@@ -196,7 +196,7 @@ class MultiTouchFSM(statemachine.StateChart):
         first: models.SingleTouchGesture,
         second: models.SingleTouchGesture,
     ) -> None:
-        """Generate a FAST TAP, ANCHOR TAP, FLICK, or POINTER UP gesture."""
+        """Generate a FAST TAP, ANCHOR TAP, FLICK, or END gesture."""
         gesture_states = {first.state, second.state}
         is_hold_or_drag = bool(
             gesture_states
@@ -226,10 +226,10 @@ class MultiTouchFSM(statemachine.StateChart):
             self._current_gesture = models.MultiTouchGesture(
                 state=enums.MultiTouchState.FLICK, first=first, second=second
             )
-        # POINTER UP gesture
+        # END gesture
         elif enums.SingleTouchState.RELEASE in gesture_states:
             self._current_gesture = models.MultiTouchGesture(
-                state=enums.MultiTouchState.POINTER_UP,
+                state=enums.MultiTouchState.END,
                 first=first,
                 second=second,
             )

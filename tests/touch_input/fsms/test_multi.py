@@ -137,8 +137,8 @@ class TestMultiTouchFSMShouldUpdate:
 class TestMultiTouchFSMOnTouchDown:
     """MultiTouchFSM on_touch_down."""
 
-    def test_on_touch_down_creates_pointers_down_gesture(self) -> None:
-        """Generates a POINTERS DOWN gesture."""
+    def test_on_touch_down_creates_begin_gesture(self) -> None:
+        """Generates a BEGIN gesture."""
         machine = multi.MultiTouchFSM()
         machine.current_state_value = machine.idle.value
         first = utils.new_st_gesture(end=(100, 100, -1))
@@ -148,7 +148,7 @@ class TestMultiTouchFSMOnTouchDown:
 
         curr_gest = machine._current_gesture
         assert isinstance(curr_gest, models.MultiTouchGesture)
-        assert curr_gest.state == enums.MultiTouchState.POINTER_DOWN
+        assert curr_gest.state == enums.MultiTouchState.BEGIN
         assert curr_gest.first is first
         assert curr_gest.second is second
         assert curr_gest.midpoint.x == 125
@@ -158,8 +158,8 @@ class TestMultiTouchFSMOnTouchDown:
 class TestMultiTouchFSMOnHold:
     """MultiTouchFSM on_hold."""
 
-    def test_on_hold_creates_pointer_hold_gesture(self) -> None:
-        """Generates a POINTER HOLD gesture."""
+    def test_on_hold_creates_hold_gesture(self) -> None:
+        """Generates a HOLD gesture."""
         machine = multi.MultiTouchFSM()
         machine.current_state_value = machine.down.value
         first = utils.new_st_gesture(end=(100, 100, -1))
@@ -169,7 +169,7 @@ class TestMultiTouchFSMOnHold:
 
         curr_gest = machine._current_gesture
         assert isinstance(curr_gest, models.MultiTouchGesture)
-        assert curr_gest.state == enums.MultiTouchState.POINTER_HOLD
+        assert curr_gest.state == enums.MultiTouchState.HOLD
         assert curr_gest.first is first
         assert curr_gest.second is second
         assert curr_gest.midpoint.x == 125
@@ -508,7 +508,7 @@ class TestMultiTouchFSMOnRelease:
     # FAST TAP
     # ANCHOR TAP
     # FLICK
-    # POINTER_UP
+    # END
 
     def test_on_release_no_condition_met(self) -> None:
         """No gesture is generated due to no conditions met."""
@@ -610,12 +610,12 @@ class TestMultiTouchFSMOnRelease:
             (enums.SingleTouchState.HOLD, enums.SingleTouchState.RELEASE),
         ],
     )
-    def test_on_release_creates_pointer_up_gesture(
+    def test_on_release_creates_end_gesture(
         self,
         first_state: enums.SingleTouchState,
         second_state: enums.SingleTouchState,
     ) -> None:
-        """Generates a POINTER UP gesture."""
+        """Generates a END gesture."""
         machine = multi.MultiTouchFSM()
         machine.current_state_value = machine.down.value
         first = utils.new_st_gesture(first_state, end=(15, 10, -1))
@@ -625,7 +625,7 @@ class TestMultiTouchFSMOnRelease:
 
         curr_gest = machine._current_gesture
         assert isinstance(curr_gest, models.MultiTouchGesture)
-        assert curr_gest.state == enums.MultiTouchState.POINTER_UP
+        assert curr_gest.state == enums.MultiTouchState.END
         assert curr_gest.first is first
         assert curr_gest.second is second
         assert curr_gest.midpoint.x == 10
@@ -636,18 +636,18 @@ class TestMultiTouchFSMGenerateGesture:
     """MultiTouchFSM generate_gesture."""
 
     # --- ALL COMBINATIONS ---
-    # POINTER DOWN -> return
-    # POINTER DOWN -> POINTER UP -> return
-    # POINTER DOWN -> POINTER UP -> POINTER DOWN -> return (to check cycle)
+    # BEGIN -> return
+    # BEGIN -> END -> return
+    # BEGIN -> END -> BEGIN -> return (to check cycle)
 
-    # POINTER DOWN -> POINTER HOLD -> return
-    # POINTER DOWN -> POINTER HOLD -> POINTER UP -> return
-    # POINTER DOWN -> POINTER HOLD -> transform (PAN) -> return
+    # BEGIN -> HOLD -> return
+    # BEGIN -> HOLD -> END -> return
+    # BEGIN -> HOLD -> transform (PAN) -> return
 
-    # POINTER DOWN -> transform (PAN) -> return
-    # POINTER DOWN -> transform (PAN) -> POINTER UP -> return
-    # POINTER DOWN -> transform (None) -> return
-    # POINTER DOWN -> transform (None) -> POINTER UP -> return
+    # BEGIN -> transform (PAN) -> return
+    # BEGIN -> transform (PAN) -> END -> return
+    # BEGIN -> transform (None) -> return
+    # BEGIN -> transform (None) -> END -> return
 
     test_config = config.GestureConfig(
         pan=config.PanConfig(min_px=20),
@@ -656,7 +656,7 @@ class TestMultiTouchFSMGenerateGesture:
     )
 
     def test_generate_down(self) -> None:
-        """POINTER DOWN -> return."""
+        """BEGIN -> return."""
         machine = multi.MultiTouchFSM()
         down_first = utils.new_st_gesture()
         down_second = utils.new_st_gesture()
@@ -667,10 +667,10 @@ class TestMultiTouchFSMGenerateGesture:
         assert machine._start.first is down_first.end
         assert machine._start.second is down_second.end
         assert isinstance(result, models.MultiTouchGesture)
-        assert result.state == enums.MultiTouchState.POINTER_DOWN
+        assert result.state == enums.MultiTouchState.BEGIN
 
     def test_generate_down_to_up(self) -> None:
-        """POINTER DOWN -> POINTER UP -> return."""
+        """BEGIN -> END -> return."""
         machine = multi.MultiTouchFSM()
         down_first = utils.new_st_gesture()
         down_second = utils.new_st_gesture()
@@ -684,10 +684,10 @@ class TestMultiTouchFSMGenerateGesture:
         assert machine._start.first is down_first.end
         assert machine._start.second is down_second.end
         assert isinstance(result, models.MultiTouchGesture)
-        assert result.state == enums.MultiTouchState.POINTER_UP
+        assert result.state == enums.MultiTouchState.END
 
     def test_generate_down_to_up_to_down(self) -> None:
-        """POINTER DOWN -> POINTER UP -> POINTER DOWN -> return."""
+        """BEGIN -> END -> BEGIN -> return."""
         machine = multi.MultiTouchFSM()
         down_first = utils.new_st_gesture()
         down_second = utils.new_st_gesture()
@@ -704,10 +704,10 @@ class TestMultiTouchFSMGenerateGesture:
         assert machine._start.first is down_first2.end
         assert machine._start.second is down_second2.end
         assert isinstance(result, models.MultiTouchGesture)
-        assert result.state == enums.MultiTouchState.POINTER_DOWN
+        assert result.state == enums.MultiTouchState.BEGIN
 
     def test_generate_down_to_hold(self) -> None:
-        """POINTER DOWN -> POINTER HOLD -> return."""
+        """BEGIN -> HOLD -> return."""
         machine = multi.MultiTouchFSM()
         down_first = utils.new_st_gesture()
         down_second = utils.new_st_gesture()
@@ -721,10 +721,10 @@ class TestMultiTouchFSMGenerateGesture:
         assert machine._start.first is down_first.end
         assert machine._start.second is down_second.end
         assert isinstance(result, models.MultiTouchGesture)
-        assert result.state == enums.MultiTouchState.POINTER_HOLD
+        assert result.state == enums.MultiTouchState.HOLD
 
     def test_generate_down_to_hold_to_up(self) -> None:
-        """POINTER DOWN -> POINTER HOLD -> POINTER UP -> return."""
+        """BEGIN -> HOLD -> END -> return."""
         machine = multi.MultiTouchFSM()
         down_first = utils.new_st_gesture()
         down_second = utils.new_st_gesture()
@@ -741,10 +741,10 @@ class TestMultiTouchFSMGenerateGesture:
         assert machine._start.first is down_first.end
         assert machine._start.second is down_second.end
         assert isinstance(result, models.MultiTouchGesture)
-        assert result.state == enums.MultiTouchState.POINTER_UP
+        assert result.state == enums.MultiTouchState.END
 
     def test_generate_down_to_hold_to_pan(self) -> None:
-        """POINTER DOWN -> POINTER HOLD -> transform (PAN) -> return."""
+        """BEGIN -> HOLD -> transform (PAN) -> return."""
         machine = multi.MultiTouchFSM(config=self.test_config)
         down_first = utils.new_st_gesture(end=(0, 100, -1))
         down_second = utils.new_st_gesture(end=(0, 100, -1))
@@ -768,7 +768,7 @@ class TestMultiTouchFSMGenerateGesture:
         assert result.state == enums.MultiTouchState.PAN
 
     def test_generate_down_to_pan(self) -> None:
-        """POINTER DOWN -> transform (PAN) -> return."""
+        """BEGIN -> transform (PAN) -> return."""
         machine = multi.MultiTouchFSM(config=self.test_config)
         down_first = utils.new_st_gesture(end=(0, 100, -1))
         down_second = utils.new_st_gesture(end=(0, 100, -1))
@@ -789,7 +789,7 @@ class TestMultiTouchFSMGenerateGesture:
         assert result.state == enums.MultiTouchState.PAN
 
     def test_generate_down_to_pan_to_up(self) -> None:
-        """POINTER DOWN -> transform (PAN) -> POINTER UP -> return."""
+        """BEGIN -> transform (PAN) -> END -> return."""
         machine = multi.MultiTouchFSM(config=self.test_config)
         down_first = utils.new_st_gesture(end=(0, 100, -1))
         down_second = utils.new_st_gesture(end=(0, 100, -1))
@@ -810,10 +810,10 @@ class TestMultiTouchFSMGenerateGesture:
         assert machine._start.first is down_first.end
         assert machine._start.second is down_second.end
         assert isinstance(result, models.MultiTouchGesture)
-        assert result.state == enums.MultiTouchState.POINTER_UP
+        assert result.state == enums.MultiTouchState.END
 
     def test_generate_down_to_transform_none(self) -> None:
-        """POINTER DOWN -> transform (None) -> return."""
+        """BEGIN -> transform (None) -> return."""
         machine = multi.MultiTouchFSM(config=self.test_config)
         down_first = utils.new_st_gesture(end=(0, 100, -1))
         down_second = utils.new_st_gesture(end=(0, 100, -1))
@@ -833,7 +833,7 @@ class TestMultiTouchFSMGenerateGesture:
         assert result is None
 
     def test_generate_down_to_transform_none_to_up(self) -> None:
-        """POINTER DOWN -> transform (None) -> POINTER UP -> return."""
+        """BEGIN -> transform (None) -> END -> return."""
         machine = multi.MultiTouchFSM(config=self.test_config)
         down_first = utils.new_st_gesture(end=(0, 100, -1))
         down_second = utils.new_st_gesture(end=(0, 100, -1))
@@ -854,4 +854,4 @@ class TestMultiTouchFSMGenerateGesture:
         assert machine._start.first is down_first.end
         assert machine._start.second is down_second.end
         assert isinstance(result, models.MultiTouchGesture)
-        assert result.state == enums.MultiTouchState.POINTER_UP
+        assert result.state == enums.MultiTouchState.END

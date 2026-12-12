@@ -47,12 +47,12 @@ class MultiTouchState(enum.Flag):
     NO_OP = 0  # Internal use only
 
     # Structural tracking flags
-    POINTER_DOWN = enum.auto()  # A secondary finger has made contact
-    POINTER_UP = enum.auto()  # A secondary finger has left contact
+    BEGIN = enum.auto()  # A secondary finger has made contact
+    END = enum.auto()  # A secondary finger has left contact
     CANCEL = enum.auto()  # For interrupted gestures
 
     # Static multi-touch states
-    POINTER_HOLD = enum.auto()  # Both fingers are in the HOLD state
+    HOLD = enum.auto()  # Both fingers are in the HOLD state
 
     # Active multi-touch transformation states (can be combined via |)
     PAN = enum.auto()
@@ -69,7 +69,7 @@ class MultiTouchState(enum.Flag):
     def is_lifecycle_end(self) -> bool:
         """Return whether this state includes a lifecycle-ending flag."""
         terminal_flags = (
-            MultiTouchState.POINTER_UP
+            MultiTouchState.END
             | MultiTouchState.CANCEL
             | MultiTouchState.FAST_TAP
             | MultiTouchState.SLOW_TAP
